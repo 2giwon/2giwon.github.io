@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flightPrefix, boardingPasses, matchProject, towerStatus, TOWER_LABEL, PASS_LABEL, flapFrames, towerNowText, FLAP_ALPHA, stackOrder, stepFront, swipeIntent, SWIPE_PX } from '../app/airport.mjs';
+import { flightPrefix, boardingPasses, matchProject, towerStatus, towerLabel, TOWER_LABEL, PASS_LABEL, flapFrames, towerNowText, FLAP_ALPHA, stackOrder, stepFront, swipeIntent, SWIPE_PX } from '../app/airport.mjs';
 import { restoreTask } from '../app/todo.mjs';
 
 const task = (id, over = {}) => ({ id, title: `할 일 ${id}`, stage: 'normal', doOn: '2026-11-26', status: 'todo', project: '', ...over });
@@ -38,16 +38,17 @@ test('A2. 할 일 project 는 대소문자와 - _ 를 무시하고 카드와 짝
 
 // ─── 탑승권 머리띠 ───────────────────────────────────────────────────────────
 
-test('A3. 맨 앞은 탑승 중, 이월은 지연, 나머지는 대기. 긴급은 도장', () => {
+// 11-30 사용자 결정: 탑승 중은 맨 앞 한 장이 아니라 사용자가 고른 할 일(boarding). 여러 장일 수 있다
+test('A3. 고른 할 일은 탑승 중, 고르지 않은 이월은 지연, 나머지는 대기. 긴급은 도장', () => {
   const r = boardingPasses(
-    [item(task(1, { stage: 'urgent', project: 'KP-LABMANAGER-MOBILE' })), item(task(2, { project: 'KP-LABMANAGER-MOBILE' }), 2), item(task(3))],
+    [item(task(1, { stage: 'urgent', project: 'KP-LABMANAGER-MOBILE' })), item(task(2, { project: 'KP-LABMANAGER-MOBILE', boarding: true }), 2), item(task(3))],
     projects
   );
   assert.deepEqual(
     r.map((p) => [p.task.id, p.status, p.urgent, p.code, p.carryDays]),
     [
-      [1, 'boarding', true, 'LM1', 0],
-      [2, 'delayed', false, 'LM2', 2],
+      [1, 'waiting', true, 'LM1', 0],
+      [2, 'boarding', false, 'LM2', 2],
       [3, 'waiting', false, 'ET1', 0],
     ]
   );
@@ -55,11 +56,16 @@ test('A3. 맨 앞은 탑승 중, 이월은 지연, 나머지는 대기. 긴급�
   assert.equal(PASS_LABEL.boarding, '탑승 중');
 });
 
-test('A3. 맨 앞이 이월이어도 탑승 중(지금 할 일이 먼저)', () => {
-  const r = boardingPasses([item(task(1), 3), item(task(2), 1)], projects);
+test('A3. 탑승 중은 여러 장일 수 있고, 아무것도 고르지 않으면 맨 앞도 탑승 중이 아니다', () => {
+  const many = boardingPasses([item(task(1, { boarding: true })), item(task(2)), item(task(3, { boarding: true }), 1)], projects);
   assert.deepEqual(
-    r.map((p) => p.status),
-    ['boarding', 'delayed']
+    many.map((p) => p.status),
+    ['boarding', 'waiting', 'boarding']
+  );
+  const none = boardingPasses([item(task(1), 3), item(task(2))], projects);
+  assert.deepEqual(
+    none.map((p) => p.status),
+    ['delayed', 'waiting']
   );
 });
 
@@ -79,6 +85,16 @@ test('A4. 관제탑 상태는 결항 → 탑승 중 → 지연 → 도착 → �
   assert.equal(towerStatus({ paused: false, todayCount: 0, hasOpen: false, lastDate: '2026-11-18' }, T), 'waiting');
   assert.equal(towerStatus({ paused: false, todayCount: 0, hasOpen: false, lastDate: null }, T), 'waiting');
   assert.equal(TOWER_LABEL.cancelled, '결항');
+});
+
+// 11-30 사용자 결정: 관제탑 띠 프로젝트 줄은 "탑승 중" 대신 오늘 할 일 개수를 보여 준다(탑승 중은 탑승권에만 쓴다)
+test('A4. 관제탑 문구: 오늘 할 일이 있으면 "오늘 N건", 미결이 남은 지연은 개수를 붙이고, 나머지는 이름 그대로', () => {
+  assert.equal(towerLabel('boarding', { todayCount: 3 }), '오늘 3건');
+  assert.equal(towerLabel('boarding', { todayCount: 1, openCount: 2 }), '오늘 1건');
+  assert.equal(towerLabel('delayed', { todayCount: 0, openCount: 2 }), '지연 (미결 2)');
+  assert.equal(towerLabel('delayed', { todayCount: 0, openCount: 0 }), '지연');
+  assert.equal(towerLabel('arrived', {}), '도착');
+  assert.equal(towerLabel('checking'), '확인 중');
 });
 
 test('A4. 미결을 아직 모르면(읽는 중) checking', () => {

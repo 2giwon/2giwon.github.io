@@ -30,7 +30,15 @@ function normalize(raw) {
     doneOn: dateOr(raw.doneOn),
     redmine: numOr(raw.redmine),
     sheetRow: numOr(raw.sheetRow),
+    // 탑승 중(11-30): 사용자가 고른 할 일만 true. 아니면 칸을 아예 두지 않아 파일이 한꺼번에 바뀌지 않게 한다
+    ...(raw.boarding === true ? { boarding: true } : {}),
   };
+}
+
+/** 할 일 한 건의 탑승 중 칸을 켜거나(true) 없앤다(false) */
+function withBoarding(task, on) {
+  const { boarding: _drop, ...rest } = task;
+  return on ? { ...rest, boarding: true } : rest;
 }
 
 /**
@@ -62,34 +70,38 @@ function dayNumber(iso) {
 
 /**
  * 첫 화면에 보여 줄 세 묶음.
- * - today: 끝나지 않았고 할 날이 오늘이거나 지난 것. 단계순, 같은 단계는 파일 순서. carryDays = 이월 일수
+ * - today: 끝나지 않았고 할 날이 오늘이거나 지난 것. 단계순, 같은 단계는 번호(id) 큰 순. carryDays = 이월 일수
  * - doneToday: 오늘 끝낸 것
- * - later: 할 날이 없는 끝나지 않은 것(파일 순서)
+ * - later: 할 날이 없는 끝나지 않은 것(번호 큰 순)
+ * 번호 큰 순 = 최근에 넣은 순(11-30 사용자 결정: 새 할 일이 위에 보이게). 파일(배열) 순서는 쓰지 않는다
  */
 export function todayView(tasks, today) {
   const t0 = dayNumber(today);
+  const newestFirst = (a, b) => b.id - a.id;
   const open = tasks.filter((t) => t.status !== 'done');
   const due = open
-    .map((task, index) => ({ task, index }))
-    .filter(({ task }) => task.doOn && dayNumber(task.doOn) <= t0)
-    .sort((a, b) => STAGES.indexOf(a.task.stage) - STAGES.indexOf(b.task.stage) || a.index - b.index)
-    .map(({ task }) => ({ task, carryDays: t0 - dayNumber(task.doOn) }));
+    .filter((task) => task.doOn && dayNumber(task.doOn) <= t0)
+    .sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || newestFirst(a, b))
+    .map((task) => ({ task, carryDays: t0 - dayNumber(task.doOn) }));
   return {
     today: due,
     doneToday: tasks.filter((t) => t.status === 'done' && t.doneOn === today),
-    later: open.filter((t) => !t.doOn),
+    later: open.filter((t) => !t.doOn).sort(newestFirst),
   };
 }
 
+/** change 에 boarding 이 있으면 탑승 중 칸을 그 값으로 켜거나 없앤다 */
 function replaceTask(data, id, change) {
   const i = data.tasks.findIndex((t) => t.id === id);
   if (i < 0) throw new Error(`할 일 ${id} 이(가) 없습니다`);
   const tasks = data.tasks.slice();
-  tasks[i] = { ...tasks[i], ...change };
+  const { boarding, ...rest } = change;
+  const next = { ...tasks[i], ...rest };
+  tasks[i] = boarding === undefined ? next : withBoarding(next, boarding === true);
   return { ...data, tasks };
 }
 
-/** 끝에 붙인다. 단계 기본 보통, 할 날 기본 오늘(null 이면 나중에). */
+/** 파일에는 끝에 붙인다(화면 순서는 todayView 가 번호로 정한다). 단계 기본 보통, 할 날 기본 오늘(null 이면 나중에). */
 export function addTask(data, { title, stage = 'normal', doOn = undefined, project = '' }, today) {
   const clean = strOr(title).trim();
   if (!clean) throw new Error('제목이 비어 있습니다');
@@ -106,11 +118,14 @@ export function addTask(data, { title, stage = 'normal', doOn = undefined, proje
   return { ...data, nextId: data.nextId + 1, tasks: [...data.tasks, t] };
 }
 
-export const completeTask = (data, id, today) => replaceTask(data, id, { status: 'done', doneOn: today });
+/** 완료하거나 나중에로 옮기면 탑승 중도 끈다(11-30) */
+export const completeTask = (data, id, today) => replaceTask(data, id, { status: 'done', doneOn: today, boarding: false });
 export const moveToToday = (data, id, today) => replaceTask(data, id, { doOn: today });
-export const moveToLater = (data, id) => replaceTask(data, id, { doOn: null });
-/** 되돌리기(11-26 탑승권 밀기 실수 대비). 완료나 나중에로 옮기기 직전의 상태, 할 날, 끝낸 날로 돌린다 */
-export const restoreTask = (data, id, { status, doOn, doneOn }) => replaceTask(data, id, { status, doOn, doneOn });
+export const moveToLater = (data, id) => replaceTask(data, id, { doOn: null, boarding: false });
+/** 되돌리기(11-26 탑승권 밀기 실수 대비). 완료나 나중에로 옮기기 직전의 상태, 할 날, 끝낸 날, 탑승 중으로 돌린다 */
+export const restoreTask = (data, id, { status, doOn, doneOn, boarding = false }) => replaceTask(data, id, { status, doOn, doneOn, boarding });
+/** 탑승 중 켜기(true), 끄기(false). 여러 할 일이 함께 탑승 중일 수 있다(11-30 사용자 결정) */
+export const setBoarding = (data, id, on) => replaceTask(data, id, { boarding: on === true });
 
 export function setStage(data, id, stage) {
   if (!STAGES.includes(stage)) throw new Error(`모르는 단계: ${stage}`);

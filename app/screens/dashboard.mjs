@@ -14,7 +14,7 @@ import { timelineChart } from '../draw.mjs';
 import { today } from '../store.mjs';
 import { iconSvg } from '../icons.mjs';
 import { loadThemeBanner } from '../themes.mjs';
-import { towerStatus, flightPrefix, TOWER_LABEL, towerNowText } from '../airport.mjs';
+import { towerStatus, towerLabel, flightPrefix, TOWER_LABEL, towerNowText } from '../airport.mjs';
 import { VIDEO_REPO, VIDEO_TASKS_PATH, STATUS_LABEL, parseTaskList, nextUp } from '../video.mjs';
 import { LAB } from '../catalog.mjs';
 import { sessionsCard } from './sessions.mjs';
@@ -65,7 +65,9 @@ function towerItem(store, p, code, onSelect) {
     const s = towerStatus({ paused: p.paused, todayCount: state.todayCount, hasOpen: state.tasksLoaded ? state.hasOpen : null, lastDate: p.lastDate }, today());
     el.dataset.status = s;
     pill.className = `tw-pill st-${s}`;
-    pill.textContent = s === 'delayed' && state.card?.open.length ? `${TOWER_LABEL[s]} (미결 ${state.card.open.length})` : TOWER_LABEL[s];
+    // 오늘 할 일이 있으면 "오늘 N건"(11-30: 탑승 중은 탑승권에만 쓴다). 운항 정보 칸도 같은 글을 쓴다
+    el.dataset.label = towerLabel(s, { todayCount: state.todayCount, openCount: state.card?.open.length ?? 0 });
+    pill.textContent = el.dataset.label;
     now.textContent = state.error ? '핸드오프를 읽지 못했어요' : towerNowText({ todayTitle: state.todayTitle, card: state.card, lastDate: p.lastDate });
   }
 
@@ -98,7 +100,7 @@ function towerDetail(item, retry) {
     { class: 'twd-head' },
     flap(item.board.code),
     h('a', { href: folderHref(p) }, h('h3', null, p.label)),
-    h('span', { class: `tw-pill st-${item.el.dataset.status}` }, TOWER_LABEL[item.el.dataset.status]),
+    h('span', { class: `tw-pill st-${item.el.dataset.status}` }, item.el.dataset.label ?? TOWER_LABEL[item.el.dataset.status]),
     h('span', { class: 'twd-date' }, p.lastDate ? `마지막 ${koDate(p.lastDate)}` : '')
   );
   if (!p.latestHandover) {

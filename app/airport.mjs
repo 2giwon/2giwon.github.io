@@ -45,6 +45,16 @@ const ARRIVED_DAYS = 7;
 export const PASS_LABEL = { boarding: '탑승 중', delayed: '지연', waiting: '대기' };
 export const TOWER_LABEL = { cancelled: '결항', boarding: '탑승 중', delayed: '지연', arrived: '도착', waiting: '대기', checking: '확인 중' };
 
+/**
+ * 관제탑 띠 프로젝트 줄 문구. 오늘 할 일이 있으면(boarding) "오늘 N건"(11-30 사용자 결정: 탑승 중은 탑승권에만 쓴다),
+ * 미결이 남은 지연은 "지연 (미결 N)", 나머지는 상태 이름
+ */
+export function towerLabel(status, { todayCount = 0, openCount = 0 } = {}) {
+  if (status === 'boarding') return `오늘 ${todayCount}건`;
+  if (status === 'delayed' && openCount > 0) return `${TOWER_LABEL.delayed} (미결 ${openCount})`;
+  return TOWER_LABEL[status];
+}
+
 const norm = (s) => String(s ?? '').toLowerCase().replace(/[-_.\s]/g, '');
 
 function dayNumber(iso) {
@@ -116,11 +126,12 @@ export function swipeIntent({ dx, dy, lower }) {
 
 /**
  * 오늘 할 일(todayView().today) → 탑승권 목록.
- * 머리띠: 맨 앞 한 장은 탑승 중, 이월된 것은 지연, 나머지는 대기. 단계 긴급은 도장(urgent). 편명은 앞 두 글자별로 1부터.
+ * 머리띠: 사용자가 고른 할 일(boarding)은 탑승 중(여러 장 가능, 11-30), 그 밖에 이월된 것은 지연, 나머지는 대기.
+ * 아무것도 고르지 않으면 탑승 중은 없다. 단계 긴급은 도장(urgent). 편명은 앞 두 글자별로 1부터.
  */
 export function boardingPasses(items, projects) {
   const counter = new Map();
-  return items.map(({ task, carryDays }, i) => {
+  return items.map(({ task, carryDays }) => {
     const project = matchProject(task.project, projects);
     const prefix = flightPrefix(project);
     const n = (counter.get(prefix) ?? 0) + 1;
@@ -130,7 +141,7 @@ export function boardingPasses(items, projects) {
       carryDays,
       project,
       code: `${prefix}${n}`,
-      status: i === 0 ? 'boarding' : carryDays > 0 ? 'delayed' : 'waiting',
+      status: task.boarding === true ? 'boarding' : carryDays > 0 ? 'delayed' : 'waiting',
       urgent: task.stage === 'urgent',
     };
   });

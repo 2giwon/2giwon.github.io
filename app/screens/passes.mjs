@@ -1,12 +1,12 @@
 // 상태판 탑승권 레일(11-26 작업노트 국제공항). 예전 "오늘 할 일" 칸(today.mjs)을 대신한다.
 // 할 일 파일(personal-docs/todo/tasks.json)을 읽고 추가, 완료, 나중에, 오늘로, 단계 바꾸기를 저장한다.
 // 계산은 todo.mjs 와 airport.mjs, 저장(충돌 시 한 번 더)은 store.updateTasks 가 한다. 여기는 그리기와 손동작만.
-// - 폰: 탑승권을 오른쪽으로 밀면 완료, 왼쪽으로 밀면 나중에. 누르면 뒷면(단계, Redmine, 메모)
+// - 폰: 탑승권을 오른쪽으로 밀면 완료, 왼쪽으로 밀면 나중에. 누르면 뒷면(단계, 탑승 시작과 내리기, Redmine, 메모)
 // - PC: 같은 기능을 버튼으로. 실수에 대비해 5초 동안 "되돌리기"
 
 import { h, skeleton, failure, empty, errorText } from '../dom.mjs';
 import { today } from '../store.mjs';
-import { todayView, addTask, completeTask, moveToToday, moveToLater, setStage, needsTicket, restoreTask, STAGES, STAGE_LABEL } from '../todo.mjs';
+import { todayView, addTask, completeTask, moveToToday, moveToLater, setStage, setBoarding, needsTicket, restoreTask, STAGES, STAGE_LABEL } from '../todo.mjs';
 import { boardingPasses, PASS_LABEL, flapFrames, stackOrder, stepFront, swipeIntent } from '../airport.mjs';
 import { LAB } from '../catalog.mjs';
 import { nowWorldClock, offWorkClock } from '../clock.mjs';
@@ -265,9 +265,12 @@ export function passesSection(store, projects, onChange = () => {}) {
     draw();
   }
 
+  /** 되돌리기용 바꾸기 전 값. 완료와 나중에는 탑승 중도 끄므로 함께 기억한다(11-30) */
+  const undoState = (task) => ({ status: task.status, doOn: task.doOn, doneOn: task.doneOn ?? null, boarding: task.boarding === true });
+
   function complete(task) {
     const place = keepPlace(task);
-    const prev = { status: task.status, doOn: task.doOn, doneOn: task.doneOn ?? null };
+    const prev = undoState(task);
     void save((d) => completeTask(d, task.id, today()), `할 일 완료: ${task.title}`).then((ok) => {
       if (ok) showUndo(`탑승 완료: ${task.title}`, () => void save((d) => restoreTask(d, task.id, prev), `할 일 되돌리기: ${task.title}`));
       else restorePlace(place);
@@ -276,7 +279,7 @@ export function passesSection(store, projects, onChange = () => {}) {
 
   function later(task) {
     const place = keepPlace(task);
-    const prev = { status: task.status, doOn: task.doOn, doneOn: task.doneOn ?? null };
+    const prev = undoState(task);
     void save((d) => moveToLater(d, task.id), `할 일 나중에: ${task.title}`).then((ok) => {
       if (ok) showUndo(`나중에 탑승: ${task.title}`, () => void save((d) => restoreTask(d, task.id, prev), `할 일 되돌리기: ${task.title}`));
       else restorePlace(place);
@@ -362,7 +365,15 @@ export function passesSection(store, projects, onChange = () => {}) {
         t.note ? h('p', { class: 'bp-note' }, t.note) : null,
         t.project ? h('p', { class: 'bp-line' }, `프로젝트 ${t.project}`) : null
       ),
-      h('div', { class: 'bp-actions' }, h('button', { type: 'button', class: 'bp-btn', onclick: () => ((flipped = null), draw()) }, '앞면 보기'))
+      h(
+        'div',
+        { class: 'bp-actions' },
+        h('button', { type: 'button', class: 'bp-btn', onclick: () => ((flipped = null), draw()) }, '앞면 보기'),
+        // 탑승 중은 사용자가 고른다(11-30). 여러 장을 함께 탑승 중으로 둘 수 있다
+        t.boarding
+          ? h('button', { type: 'button', class: 'bp-btn', onclick: () => void save((d) => setBoarding(d, t.id, false), `할 일 탑승 내리기: ${t.title}`) }, '탑승 내리기')
+          : h('button', { type: 'button', class: 'bp-btn go', onclick: () => void save((d) => setBoarding(d, t.id, true), `할 일 탑승: ${t.title}`) }, '탑승 시작')
+      )
     );
   }
 

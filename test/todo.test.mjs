@@ -8,6 +8,8 @@ import {
   moveToToday,
   moveToLater,
   setStage,
+  setBoarding,
+  restoreTask,
   needsTicket,
 } from '../app/todo.mjs';
 
@@ -75,23 +77,29 @@ test('3. 할 날이 오늘과 지난 날이면 오늘, 미래면 안 보이고, 
     ],
     TODAY
   );
-  assert.deepEqual(v.today.map((x) => x.task.id), [1, 2]);
+  assert.deepEqual(v.today.map((x) => x.task.id), [2, 1]);
   assert.deepEqual(v.later.map((t) => t.id), [4]);
   assert.deepEqual(v.doneToday, []);
 });
 
-test('4. 긴급 → 보통 → 여유, 같은 단계는 파일 순서', () => {
+// 11-30 사용자 결정: 새 할 일이 위에 보이게. 파일에는 끝에 붙이고, 화면은 번호(id)가 큰 할 일을 위에 둔다
+test('4. 긴급 → 보통 → 여유, 같은 단계는 번호 큰 순(최근에 넣은 순). 파일 순서는 쓰지 않는다', () => {
   const v = todayView(
     [
       task({ id: 1, stage: 'relaxed' }),
-      task({ id: 2, stage: 'normal' }),
-      task({ id: 3, stage: 'urgent' }),
       task({ id: 4, stage: 'normal' }),
+      task({ id: 3, stage: 'urgent' }),
+      task({ id: 2, stage: 'normal' }),
       task({ id: 5, stage: 'urgent' }),
     ],
     TODAY
   );
-  assert.deepEqual(v.today.map((x) => x.task.id), [3, 5, 2, 4, 1]);
+  assert.deepEqual(v.today.map((x) => x.task.id), [5, 3, 4, 2, 1]);
+});
+
+test('4. 나중에 목록도 번호 큰 순(최근에 넣은 순)', () => {
+  const v = todayView([task({ id: 2, doOn: null }), task({ id: 9, doOn: null }), task({ id: 5, doOn: null })], TODAY);
+  assert.deepEqual(v.later.map((t) => t.id), [9, 5, 2]);
 });
 
 test('5. 이월 일수: 오늘 0, 어제 1, 월을 넘어가도 맞다', () => {
@@ -99,7 +107,7 @@ test('5. 이월 일수: 오늘 0, 어제 1, 월을 넘어가도 맞다', () => {
     [task({ id: 1, doOn: TODAY }), task({ id: 2, doOn: '2026-11-10' }), task({ id: 3, doOn: '2026-10-30' })],
     TODAY
   );
-  assert.deepEqual(v.today.map((x) => x.carryDays), [0, 1, 12]);
+  assert.deepEqual(v.today.map((x) => x.carryDays), [12, 1, 0]);
 });
 
 test('6. 오늘 끝낸 것만 doneToday, 어제 끝낸 것과 끝난 나중에는 안 보인다', () => {
@@ -141,6 +149,38 @@ test('7. 완료, 오늘로, 나중에로, 단계 바꾸기. 원본은 그대로'
   assert.equal(setStage(before, 2, 'urgent').tasks[1].stage, 'urgent');
   assert.equal(before.tasks[1].status, 'todo');
   assert.equal(before.tasks[0].doOn, null);
+});
+
+// 11-30 사용자 결정: 탑승 중은 사용자가 고른 할 일이고 여러 장일 수 있다. 파일에는 탑승 중일 때만 "boarding": true 를 적는다
+test('7. 탑승 중 켜고 끄기. 켤 때만 boarding 칸이 생기고, 끄면 칸이 없어진다', () => {
+  const before = file([task({ id: 1 }), task({ id: 2 })]);
+  const on = setBoarding(before, 1, true);
+  assert.equal(on.tasks[0].boarding, true);
+  assert.equal('boarding' in on.tasks[1], false);
+  const off = setBoarding(on, 1, false);
+  assert.equal('boarding' in off.tasks[0], false);
+  assert.equal('boarding' in before.tasks[0], false);
+  const both = setBoarding(setBoarding(before, 1, true), 2, true);
+  assert.deepEqual(both.tasks.map((t) => t.boarding), [true, true]);
+});
+
+test('7. 파일의 boarding 은 true 일 때만 읽고, 다른 값은 칸을 만들지 않는다', () => {
+  const r = parseTasks(JSON.stringify({ tasks: [{ id: 1, title: '가', boarding: true }, { id: 2, title: '나', boarding: 'yes' }, { id: 3, title: '다', boarding: false }] }));
+  assert.equal(r.data.tasks[0].boarding, true);
+  assert.equal('boarding' in r.data.tasks[1], false);
+  assert.equal('boarding' in r.data.tasks[2], false);
+});
+
+test('7. 완료하거나 나중에로 옮기면 탑승 중이 꺼지고, 되돌리기는 탑승 중도 돌려놓는다', () => {
+  const before = file([task({ id: 1, boarding: true })]);
+  const done = completeTask(before, 1, TODAY);
+  assert.equal('boarding' in done.tasks[0], false);
+  assert.equal('boarding' in moveToLater(before, 1).tasks[0], false);
+  const back = restoreTask(done, 1, { status: 'todo', doOn: TODAY, doneOn: null, boarding: true });
+  assert.equal(back.tasks[0].boarding, true);
+  assert.equal(back.tasks[0].status, 'todo');
+  const backOff = restoreTask(completeTask(file([task({ id: 1 })]), 1, TODAY), 1, { status: 'todo', doOn: TODAY, doneOn: null, boarding: false });
+  assert.equal('boarding' in backOff.tasks[0], false);
 });
 
 test('7. 없는 id 나 모르는 단계는 오류', () => {
