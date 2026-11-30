@@ -10,7 +10,7 @@
 import { h, skeleton, failure } from '../dom.mjs';
 import { vehicleSvg } from '../icons.mjs';
 import { BUS_API, commuteMode, catchableBus, homePlan, badgeText, waitText, dataAgeSec, busList, staleText, ROUTE } from '../commute.mjs';
-import { subwayStrip } from './transit-strip.mjs';
+import { subwayStrip, busStrip } from './transit-strip.mjs';
 
 const TICK_MS = 30_000;
 const REPAINT_MS = 10_000; // 받은 정보로 남은 시간만 다시 계산하는 간격
@@ -46,13 +46,20 @@ export function commuteBadge() {
   let lastData = null; // 마지막으로 받은 정보. 10초마다 이것으로 남은 시간을 다시 계산한다
   // 9호선 노선 띠(11-30). 드롭다운이 열려 있는 동안만 받는다. 드롭다운을 다시 그려도 같은 띠를 옮겨 붙여 움직임이 끊기지 않는다
   const strip = subwayStrip();
+  // 6211 노선 띠(11-30)도 같은 방식. 9호선 띠 위에 둔다
+  const busBand = busStrip();
 
   const setOpen = (v) => {
     open = v;
     drop.hidden = !v;
     tile.setAttribute('aria-expanded', String(v));
-    if (v) strip.start();
-    else strip.stop();
+    if (v) {
+      busBand.start();
+      strip.start();
+    } else {
+      busBand.stop();
+      strip.stop();
+    }
   };
   // PC: 마우스를 올리면 열리고 떠나면 0.2초 뒤 닫힌다(틈을 지나는 동안 닫히지 않게, codex P2 11-27). 폰과 키보드: 누르면 열고 닫기
   const hover = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
@@ -140,6 +147,7 @@ export function commuteBadge() {
         h('div', { class: `cm-row subway${plan.pick === 'subway' ? ' best' : ''}` }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(plan.subway.homeAt)}`))
       ),
       h('p', { class: `cm-verdict ${plan.pick}` }, verdict),
+      busBand.el,
       strip.el,
       h(
         'p',
@@ -162,7 +170,7 @@ export function commuteBadge() {
     // 처음이면 같은 크기 회색 타일로 자리만 잡는다. 이미 결과가 있으면 그대로 둔 채 받는다(30초마다 깜빡이지 않게)
     if (!lastData) {
       paintTile('loading', { label: '귀가편 불러오는 중' });
-      drop.replaceChildren(skeleton(3), strip.el);
+      drop.replaceChildren(skeleton(3), busBand.el, strip.el);
     }
     try {
       lastData = await fetchBus();
@@ -176,6 +184,7 @@ export function commuteBadge() {
       drop.replaceChildren(
         failure(`6211 도착 정보를 받지 못했어요 (${e.message})`, () => void load(true)),
         h('div', { class: 'cm-rows' }, h('div', { class: 'cm-row subway best' }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(sub)}`))),
+        busBand.el,
         strip.el
       );
     } finally {
@@ -217,6 +226,7 @@ export function commuteBadge() {
     clearInterval(loop);
     clearInterval(repaint);
     strip.stop();
+    busBand.stop();
     document.removeEventListener('visibilitychange', onVisible);
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('keydown', onKey);

@@ -6,6 +6,7 @@
 
 import { handleBoard, createOwnerCache, durableStore, SessionBoard } from './board.mjs';
 import { handleSubway, createSubwayCache } from './subway.mjs';
+import { handleBusPos, createBusPosCache } from './bus-pos.mjs';
 
 const ROUTE_ID = '100100289'; // 6211
 const STOP_ORD = '80'; // 이촌동두산위브트레지움.한강대우아파트(03215)
@@ -20,6 +21,8 @@ let recent = null; // { at, body } 최근 결과(20초)
 const ownerCache = createOwnerCache();
 // 9호선 노선 띠(11-30)도 같은 Worker 의 /subway 경로에서 돈다
 const subwayCache = createSubwayCache();
+// 6211 버스 노선 띠(11-30)는 /bus-pos 경로
+const busPosCache = createBusPosCache();
 
 const pick = (item) => (item ? Object.fromEntries(FIELDS.map((k) => [k, item[k] ?? null])) : null);
 
@@ -40,6 +43,9 @@ export default {
     }
     if (path === '/subway') {
       return handleSubway(request, env, { fetchImpl: fetch, now: Date.now, cache: subwayCache });
+    }
+    if (path === '/bus-pos') {
+      return handleBusPos(request, env, { fetchImpl: fetch, now: Date.now, cache: busPosCache });
     }
     const origin = request.headers.get('Origin') ?? '';
     const cors = ALLOWED.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : null;

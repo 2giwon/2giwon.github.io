@@ -6,6 +6,7 @@
 export const APP_FILES = [
   'app/airport.mjs',
   'app/app-files.mjs',
+  'app/bus-pos.mjs',
   'app/cache.mjs',
   'app/catalog.mjs',
   'app/clock.mjs',
