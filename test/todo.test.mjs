@@ -97,6 +97,22 @@ test('4. 긴급 → 보통 → 여유, 같은 단계는 번호 큰 순(최근에
   assert.deepEqual(v.today.map((x) => x.task.id), [5, 3, 4, 2, 1]);
 });
 
+// 11-30 사용자 결정: 탑승 중은 같은 단계 안에서 맨 앞. 단계 순서(긴급, 보통, 여유)는 넘지 않는다
+test('4. 같은 단계 안에서는 탑승 중이 먼저, 그다음 번호 큰 순. 탑승 중이어도 더 급한 단계를 넘지 않는다', () => {
+  const v = todayView(
+    [
+      task({ id: 1, stage: 'normal', boarding: true }),
+      task({ id: 2, stage: 'urgent' }),
+      task({ id: 3, stage: 'normal' }),
+      task({ id: 4, stage: 'normal', boarding: true }),
+      task({ id: 5, stage: 'relaxed', boarding: true }),
+      task({ id: 6, stage: 'normal' }),
+    ],
+    TODAY
+  );
+  assert.deepEqual(v.today.map((x) => x.task.id), [2, 4, 1, 6, 3, 5]);
+});
+
 test('4. 나중에 목록도 번호 큰 순(최근에 넣은 순)', () => {
   const v = todayView([task({ id: 2, doOn: null }), task({ id: 9, doOn: null }), task({ id: 5, doOn: null })], TODAY);
   assert.deepEqual(v.later.map((t) => t.id), [9, 5, 2]);

@@ -70,7 +70,7 @@ function dayNumber(iso) {
 
 /**
  * 첫 화면에 보여 줄 세 묶음.
- * - today: 끝나지 않았고 할 날이 오늘이거나 지난 것. 단계순, 같은 단계는 번호(id) 큰 순. carryDays = 이월 일수
+ * - today: 끝나지 않았고 할 날이 오늘이거나 지난 것. 단계순, 같은 단계는 탑승 중이 먼저(11-30 사용자 결정), 그다음 번호(id) 큰 순. carryDays = 이월 일수
  * - doneToday: 오늘 끝낸 것
  * - later: 할 날이 없는 끝나지 않은 것(번호 큰 순)
  * 번호 큰 순 = 최근에 넣은 순(11-30 사용자 결정: 새 할 일이 위에 보이게). 파일(배열) 순서는 쓰지 않는다
@@ -78,10 +78,11 @@ function dayNumber(iso) {
 export function todayView(tasks, today) {
   const t0 = dayNumber(today);
   const newestFirst = (a, b) => b.id - a.id;
+  const boardingFirst = (a, b) => (b.boarding === true) - (a.boarding === true);
   const open = tasks.filter((t) => t.status !== 'done');
   const due = open
     .filter((task) => task.doOn && dayNumber(task.doOn) <= t0)
-    .sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || newestFirst(a, b))
+    .sort((a, b) => STAGES.indexOf(a.stage) - STAGES.indexOf(b.stage) || boardingFirst(a, b) || newestFirst(a, b))
     .map((task) => ({ task, carryDays: t0 - dayNumber(task.doOn) }));
   return {
     today: due,
