@@ -10,6 +10,7 @@
 import { h, skeleton, failure } from '../dom.mjs';
 import { vehicleSvg } from '../icons.mjs';
 import { BUS_API, commuteMode, catchableBus, homePlan, badgeText, waitText, dataAgeSec, busList, staleText, ROUTE } from '../commute.mjs';
+import { subwayStrip } from './transit-strip.mjs';
 
 const TICK_MS = 30_000;
 const REPAINT_MS = 10_000; // 받은 정보로 남은 시간만 다시 계산하는 간격
@@ -43,11 +44,15 @@ export function commuteBadge() {
   let lastMode = null;
   let open = false;
   let lastData = null; // 마지막으로 받은 정보. 10초마다 이것으로 남은 시간을 다시 계산한다
+  // 9호선 노선 띠(11-30). 드롭다운이 열려 있는 동안만 받는다. 드롭다운을 다시 그려도 같은 띠를 옮겨 붙여 움직임이 끊기지 않는다
+  const strip = subwayStrip();
 
   const setOpen = (v) => {
     open = v;
     drop.hidden = !v;
     tile.setAttribute('aria-expanded', String(v));
+    if (v) strip.start();
+    else strip.stop();
   };
   // PC: 마우스를 올리면 열리고 떠나면 0.2초 뒤 닫힌다(틈을 지나는 동안 닫히지 않게, codex P2 11-27). 폰과 키보드: 누르면 열고 닫기
   const hover = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
@@ -123,6 +128,7 @@ export function commuteBadge() {
           ? `지하철이 ${plan.diffMin}분 빨라요`
           : '지하철로 가세요';
     const hurry = bus?.late && plan.pick === 'bus' ? [h('p', { class: 'cm-hurry' }, '지금 바로 나가야 탈 수 있어요')] : [];
+    strip.setPick(plan.pick);
     drop.replaceChildren(
       h('p', { class: `cm-summary ${b.tone}` }, b.text),
       ...hurry,
@@ -134,6 +140,7 @@ export function commuteBadge() {
         h('div', { class: `cm-row subway${plan.pick === 'subway' ? ' best' : ''}` }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(plan.subway.homeAt)}`))
       ),
       h('p', { class: `cm-verdict ${plan.pick}` }, verdict),
+      strip.el,
       h(
         'p',
         { class: 'cm-foot' },
@@ -155,7 +162,7 @@ export function commuteBadge() {
     // 처음이면 같은 크기 회색 타일로 자리만 잡는다. 이미 결과가 있으면 그대로 둔 채 받는다(30초마다 깜빡이지 않게)
     if (!lastData) {
       paintTile('loading', { label: '귀가편 불러오는 중' });
-      drop.replaceChildren(skeleton(3));
+      drop.replaceChildren(skeleton(3), strip.el);
     }
     try {
       lastData = await fetchBus();
@@ -164,9 +171,12 @@ export function commuteBadge() {
       lastData = null;
       paintTile('fail', { badgeText: '!', label: `귀가편: 6211 정보를 못 받았어요 (${e.message}). 누르면 자세히` });
       const sub = new Date(Date.now() + ROUTE.subwayTotalMin * 60_000);
+      // 6211 정보가 없으면 지하철 추천이라 9호선 띠는 동작역 기준. 두 정보는 따로 실패한다
+      strip.setPick('subway');
       drop.replaceChildren(
         failure(`6211 도착 정보를 받지 못했어요 (${e.message})`, () => void load(true)),
-        h('div', { class: 'cm-rows' }, h('div', { class: 'cm-row subway best' }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(sub)}`)))
+        h('div', { class: 'cm-rows' }, h('div', { class: 'cm-row subway best' }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(sub)}`))),
+        strip.el
       );
     } finally {
       loading = false;
@@ -206,6 +216,7 @@ export function commuteBadge() {
     if (!attached || wrap.isConnected) return false;
     clearInterval(loop);
     clearInterval(repaint);
+    strip.stop();
     document.removeEventListener('visibilitychange', onVisible);
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('keydown', onKey);

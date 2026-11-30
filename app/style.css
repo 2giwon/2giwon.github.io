@@ -761,6 +761,47 @@ button.primary {
   .cm-drop { left: 0; right: 0; width: auto; }
 }
 .cm-row span { word-break: keep-all; }
+/* 9호선 노선 띠(11-30): 역사 열차 위치 표시기처럼 역 점을 한 줄로, 열차 배지는 실제 위치에. 왼쪽이 기준역 뒤쪽, 오른쪽이 개화 쪽 */
+.ts { --line9: #bdb092; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+.ts-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-size: 13px; }
+.ts-head span { color: var(--muted); font-size: 12px; }
+.ts-note { margin: 0 0 6px; font-size: 12px; min-height: 16px; }
+.ts-note.ts-skel { width: 60%; border-radius: 6px; background: var(--chip); animation: cm-shimmer 1.2s ease-in-out infinite; }
+.ts-track { position: relative; height: 76px; margin: 0 14px; }
+.ts-line { position: absolute; left: 0; right: 0; top: 48px; height: 4px; border-radius: 2px; background: var(--line9); }
+.ts-track.loading .ts-line, .ts-track.fail .ts-line { background: var(--chip); }
+.ts-track.loading { animation: cm-shimmer 1.2s ease-in-out infinite; }
+.ts-stop { position: absolute; top: 44px; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ts-stop i { width: 12px; height: 12px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line9); }
+.ts-stop small { font-size: 10px; color: var(--muted); white-space: nowrap; word-break: keep-all; }
+.ts-stop.base i { background: var(--line9); }
+.ts-stop.base small { color: var(--ink); font-weight: 800; }
+.ts-train {
+  position: absolute; top: 22px; transform: translateX(-50%); display: inline-flex; gap: 2px; align-items: center;
+  padding: 1px 5px; border-radius: 6px; font-family: var(--mono); font-size: 11px; font-weight: 700; color: #fff; white-space: nowrap;
+}
+.ts-train[hidden] { display: none; }
+.ts-train.up { top: 2px; }
+.ts-train.local { background: #2e9e4f; }
+.ts-train.express { background: #d6453b; }
+.ts-train em { font-style: normal; font-size: 10px; padding: 0 3px; border-radius: 4px; background: rgba(255, 255, 255, .25); }
+.ts-track.dim .ts-train { opacity: .45; }
+.ts-empty { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.ts-foot { display: flex; flex-wrap: wrap; gap: 4px 8px; margin: 6px 0 0; font-size: 10px; color: var(--muted); }
+.ts .failure { margin-top: 6px; font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .ts-track.loading, .ts-note.ts-skel { animation: none; } }
+/* 좁은 폰(400px 이하): 저녁에 출근편과 귀가편 타일이 둘 다 보이면 시계 묶음이 넘친다(codex P2 11-30, 360px 에서 338px 필요). 그림과 틈을 줄인다 */
+@media (max-width: 400px) {
+  .dc-pair { gap: 6px; }
+  .cm-tile { width: 56px; height: 34px; }
+  .cm-icon svg { width: 54px; height: 34px; }
+}
+/* 출근편 타일(11-30): 귀가편 타일과 같은 모양에 "출근" 글자를 붙인다. 늘 보인다 */
+.mn-tile { position: relative; }
+.mn-label {
+  position: absolute; right: -6px; top: -8px; padding: 1px 6px; border-radius: 999px;
+  background: var(--subway); color: #fff; font-size: 11px; font-weight: 800; line-height: 1.4;
+}
 /* 할 일 번호(#163 11-27): /todo 와 Claude 가 부르는 번호. 탑승권은 바코드 밑, 목록은 제목 앞에 흐리게 */
 .bp-no { margin: 4px 0 0; font-family: var(--mono); font-size: 11px; letter-spacing: .12em; color: var(--paper-ink); opacity: .7; }
 .task-no { margin-right: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }

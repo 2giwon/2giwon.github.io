@@ -5,6 +5,7 @@
 // 인증키는 Cloudflare 비밀값 SEOUL_BUS_KEY 에 공공데이터포털의 "일반 인증키(Encoding)" 를 그대로 넣는다.
 
 import { handleBoard, createOwnerCache, durableStore, SessionBoard } from './board.mjs';
+import { handleSubway, createSubwayCache } from './subway.mjs';
 
 const ROUTE_ID = '100100289'; // 6211
 const STOP_ORD = '80'; // 이촌동두산위브트레지움.한강대우아파트(03215)
@@ -17,6 +18,8 @@ let recent = null; // { at, body } 최근 결과(20초)
 
 // 세션 현황판(11-27)은 같은 Worker 의 /board 경로에서 돈다. 작업노트 CSP 에 이 주소가 이미 있어서 주소를 새로 두지 않았다
 const ownerCache = createOwnerCache();
+// 9호선 노선 띠(11-30)도 같은 Worker 의 /subway 경로에서 돈다
+const subwayCache = createSubwayCache();
 
 const pick = (item) => (item ? Object.fromEntries(FIELDS.map((k) => [k, item[k] ?? null])) : null);
 
@@ -31,8 +34,12 @@ export { SessionBoard };
 
 export default {
   async fetch(request, env, ctx) {
-    if (new URL(request.url).pathname === '/board') {
+    const path = new URL(request.url).pathname;
+    if (path === '/board') {
       return handleBoard(request, env, { store: durableStore(env), cache: ownerCache, now: Date.now, fetchImpl: fetch });
+    }
+    if (path === '/subway') {
+      return handleSubway(request, env, { fetchImpl: fetch, now: Date.now, cache: subwayCache });
     }
     const origin = request.headers.get('Origin') ?? '';
     const cors = ALLOWED.includes(origin) ? { 'Access-Control-Allow-Origin': origin, Vary: 'Origin' } : null;

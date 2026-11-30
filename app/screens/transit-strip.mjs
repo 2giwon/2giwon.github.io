@@ -1,0 +1,220 @@
+// 귀가편 드롭다운 안 9호선 노선 띠(11-30). 역사 "열차 위치 표시기"처럼 역을 한 줄로 늘어놓고 열차 배지를 실제 위치에 놓는다.
+// - 드롭다운이 열려 있는 동안만 15초마다 Worker(/subway)에 묻는다. 닫으면 멈춘다
+// - 받은 위치를 목표로 2초 동안 부드럽게 옮기고, 상태가 그대로면 다음 기준 위치까지만 천천히 전진한다. 뒤로 가는 표시는 하지 않는다
+// - 로딩: 같은 높이의 회색 띠(역 점만). 실패: 역 이름은 그대로 두고 문구와 다시 시도. 빈 상태: 문구
+// 계산: transit-line.mjs(공통), subway.mjs(9호선). 검사 표: personal-docs/2giwon.github.io/plans/2026-11-30-subway-band-tests.md
+
+import { h, failure } from '../dom.mjs';
+import { BUS_API } from '../commute.mjs';
+import { keepForward, creep, easeStep, inWindow, TO_GAEHWA, EASE_MS } from '../transit-line.mjs';
+import { bandState, bandWindow, morningState, MORNING, freshness, STATION_NAMES } from '../subway.mjs';
+
+const POLL_MS = 15_000;
+const FRESH_MS = 5_000; // 응답이 안 와도 신선도 표시(지연, 중단)는 따로 다시 계산한다(codex P2 11-30)
+const TIMEOUT_MS = 10_000; // 멈춘 요청이 다음 요청을 영영 막지 않게 끊는다
+const SOURCE = '서울 열린데이터광장 (공공누리 1유형)';
+
+async function fetchSubway(fetchFn = fetch) {
+  let res;
+  let body;
+  const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), TIMEOUT_MS) : null;
+  try {
+    res = await fetchFn(`${BUS_API}/subway`, { cache: 'no-store', signal: ctrl?.signal });
+    // 본문을 다 읽을 때까지 10초 제한을 둔다. 머리만 오고 본문이 멈춰도 끊긴다(codex P2 11-30)
+    body = await res.json().catch(() => null);
+  } catch {
+    throw new Error('인터넷 연결을 확인해 주세요');
+  } finally {
+    clearTimeout(timer);
+  }
+  if (!res.ok || !Array.isArray(body?.rows)) throw new Error(body?.error ?? `서버 오류 ${res.status}`);
+  return body;
+}
+
+const ageOf = (body, nowMs) => {
+  const at = Date.parse(body?.fetchedAt ?? '');
+  return Number.isFinite(at) ? Math.max(0, (nowMs - at) / 1000) : 0;
+};
+
+/** 띠 위 가로 위치(%). 어느 방면이든 열차가 왼쪽에서 오른쪽으로 가게 놓는다(개화 방면은 번호 큰 쪽이 왼쪽) */
+const xPct = (pos, win, dir) => ((dir < 0 ? win.to - pos : pos - win.from) / (win.to - win.from)) * 100;
+
+/**
+ * 9호선 노선 띠 하나. morning 이면 출근편(증미역 기준, 중앙보훈병원 방면, 11-30 사용자 추가 요청),
+ * 아니면 퇴근편(귀가편 추천에 따라 노들역 또는 동작역 기준, 개화 방면)
+ */
+export function subwayStrip({ morning = false } = {}) {
+  const title = morning ? '9호선 중앙보훈병원 방면' : '9호선 개화 방면';
+  const dir = morning ? MORNING.dir : TO_GAEHWA;
+  const el = h('section', { class: 'ts', 'aria-label': `${title} 열차 위치` });
+  let pick = 'subway';
+  const windowNow = () => (morning ? MORNING.window : bandWindow(pick));
+  const stateNow = () => (morning ? morningState(result) : bandState(result, pick));
+  let running = false;
+  let pollTimer = null;
+  let frame = 0;
+  let result = null; // null = 아직 못 받음(로딩), { ok, rows, fetchedAt } 또는 { ok: false, error }
+  let fetching = false;
+  const moving = new Map(); // 열차 번호 → { from, to, t0, station, status, badge }
+  let track = null;
+  let head = null;
+  let freshTimer = null;
+  let freshSpan = null; // 열차가 있을 때 띠 아래 "업데이트 지연" 자리
+
+  /** 응답과 상관없이 받은 지 얼마나 됐는지로 지연, 중단 표시와 반투명을 다시 맞춘다 */
+  function refreshFresh() {
+    if (!result?.ok || !track || !freshSpan) return;
+    const fresh = freshness(ageOf(result, Date.now()));
+    freshSpan.textContent = fresh.text ?? '';
+    freshSpan.hidden = !fresh.text;
+    track.classList.toggle('dim', fresh.dim);
+    track.classList.toggle('live', !fresh.dim);
+  }
+
+  function stationsRow(win, kind) {
+    const dots = [];
+    // 화면 읽기 순서도 왼쪽에서 오른쪽(열차가 가는 쪽)으로
+    const order = Array.from({ length: win.to - win.from + 1 }, (_, i) => (dir < 0 ? win.to - i : win.from + i));
+    for (const s of order) {
+      dots.push(
+        h(
+          'span',
+          { class: `ts-stop${s === win.base ? ' base' : ''}`, style: `left:${xPct(s, win, dir)}%` },
+          h('i', { 'aria-hidden': 'true' }),
+          h('small', null, STATION_NAMES[s] ?? String(s))
+        )
+      );
+    }
+    track = h('div', { class: `ts-track ${kind}` }, h('span', { class: 'ts-line', 'aria-hidden': 'true' }), dots);
+    return track;
+  }
+
+  function paint() {
+    const win = windowNow();
+    moving.clear();
+    freshSpan = null;
+    head = h('p', { class: 'ts-head' }, h('b', null, title), h('span', null, `기준 ${STATION_NAMES[win.base]}역`));
+    if (!result) {
+      el.replaceChildren(head, stationsRow(win, 'loading'), h('p', { class: 'ts-note ts-skel', 'aria-label': '불러오는 중' }));
+      return;
+    }
+    const state = stateNow();
+    if (state.kind === 'fail') {
+      el.replaceChildren(head, stationsRow(win, 'fail'), failure(`${state.message} (${result.error})`, () => void load()));
+      return;
+    }
+    const fresh = freshness(ageOf(result, Date.now()));
+    const row = stationsRow(win, fresh.dim ? 'dim' : 'live');
+    const now = performance.now();
+    // 가까운 열차끼리 배지가 겹치지 않게 위아래 두 줄로 번갈아 놓는다(노들 급행과 노량진 일반이 0.8역 차이로 겹쳤다)
+    const lanes = new Map();
+    let lastPos = null;
+    let lastLane = 1;
+    for (const t of [...state.trains].sort((a, b) => b.pos - a.pos)) {
+      // 배지 폭이 역 간격(띠 폭의 1/6)보다 넓어서 1역 차이도 맞닿는다(출근편 양천향교 9054 와 가양 급행 9560)
+      const lane = lastPos !== null && Math.abs(lastPos - t.pos) < 1.3 ? 1 - lastLane : 0;
+      lanes.set(t.no, lane);
+      lastPos = t.pos;
+      lastLane = lane;
+    }
+    for (const t of state.trains) {
+      const badge = h(
+        'span',
+        { class: `ts-train ${t.express ? 'express' : 'local'}${lanes.get(t.no) ? ' up' : ''}`, 'aria-label': `${t.no} ${t.express ? `급행, ${t.note}` : '일반'}${t.last ? ', 막차' : ''}` },
+        t.no,
+        t.express ? h('em', null, '급') : null,
+        t.last ? h('em', null, '막') : null
+      );
+      row.append(badge);
+      const prev = shown.get(t.no);
+      const from = prev ?? t.pos;
+      const to = keepForward(prev ?? null, t.pos, dir);
+      moving.set(t.no, { from, to, t0: now, station: t.station, status: t.status, badge });
+    }
+    const next = state.next
+      ? `이번 일반열차 ${state.next.no}: ${STATION_NAMES[state.next.station] ?? state.next.station}역 ${({ 3: '전역 출발', 0: '진입', 1: '도착', 2: '출발' })[state.next.status] ?? ''}`
+      : '이번 일반열차 정보 없음';
+    freshSpan = h('span', { class: 'cm-stale', hidden: !fresh.text }, fresh.text ?? '');
+    // replaceChildren 은 null 을 "null" 글자로 넣어서 빈 자리는 미리 뺀다
+    el.replaceChildren(
+      ...[
+        head,
+        h('p', { class: 'ts-note' }, next),
+        row,
+        state.kind === 'empty' ? h('p', { class: 'ts-empty' }, state.message) : null,
+        h('p', { class: 'ts-foot' }, freshSpan, h('span', null, `급행은 증미역에 서지 않아요. ${SOURCE}`)),
+      ].filter(Boolean)
+    );
+    animate();
+  }
+
+  // 화면에 그린 열차 위치(다음 응답 때 시작점이 된다)
+  const shown = new Map();
+
+  function animate() {
+    cancelAnimationFrame(frame);
+    if (!running || !moving.size) return;
+    const win = windowNow();
+    const step = () => {
+      const now = performance.now();
+      for (const [no, m] of moving) {
+        const dt = now - m.t0;
+        const pos = dt < EASE_MS ? easeStep(m.from, m.to, dt) : creep(m.to, m.station, m.status, dir, (dt - EASE_MS) / 1000);
+        shown.set(no, pos);
+        m.badge.style.left = `${xPct(pos, win, dir)}%`;
+        m.badge.hidden = !inWindow(pos, win.base);
+      }
+      if (running) frame = requestAnimationFrame(step);
+    };
+    step();
+  }
+
+  async function load() {
+    if (fetching || !running) return;
+    fetching = true;
+    try {
+      const body = await fetchSubway();
+      result = { ok: true, rows: body.rows, fetchedAt: body.fetchedAt };
+    } catch (e) {
+      result = { ok: false, error: e.message };
+    } finally {
+      fetching = false;
+    }
+    // 받는 사이에 지나간 열차 기록은 지금 받은 목록에 없는 것만 지운다
+    if (result.ok) {
+      const alive = new Set(result.rows.map((r) => String(r.trainNo)));
+      for (const no of shown.keys()) if (!alive.has(no)) shown.delete(no);
+    }
+    if (running) paint();
+  }
+
+  return {
+    el,
+    /** 귀가편 추천이 바뀌면 기준역을 바꾼다(6211 → 노들역, 지하철 → 동작역) */
+    setPick(p) {
+      if (p === pick) return;
+      pick = p;
+      shown.clear();
+      if (running) paint();
+    },
+    start() {
+      if (running) return;
+      running = true;
+      paint();
+      void load();
+      pollTimer = setInterval(() => {
+        if (!document.hidden) void load();
+      }, POLL_MS);
+      freshTimer = setInterval(refreshFresh, FRESH_MS);
+    },
+    stop() {
+      running = false;
+      clearInterval(pollTimer);
+      clearInterval(freshTimer);
+      cancelAnimationFrame(frame);
+      pollTimer = null;
+      freshTimer = null;
+    },
+  };
+}

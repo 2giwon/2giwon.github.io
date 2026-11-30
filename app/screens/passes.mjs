@@ -12,6 +12,7 @@ import { LAB } from '../catalog.mjs';
 import { nowWorldClock, offWorkClock } from '../clock.mjs';
 import { LIVE_MS, canRefresh, tasksChanged } from '../live.mjs';
 import { commuteBadge } from './commute.mjs';
+import { morningBadge } from './morning.mjs';
 
 const REDMINE = 'https://redmine.wp-dev.xyz/issues/';
 const UNDO_MS = 5000;
@@ -583,7 +584,7 @@ export function passesSection(store, projects, onChange = () => {}) {
     'section',
     { class: 'bp-area', 'aria-label': '오늘 탑승할 주문' },
     // 시계 두 개(세계 시계처럼): 서울 지금(노랑), 퇴근까지(빨강, 퇴근 뒤 초록). 막대 7개 숫자, : 가 1초마다 깜빡인다(11-26 사용자 요청, clock.mjs)
-    h('header', { class: 'bp-head' }, h('h2', null, '오늘 탑승할 주문'), count, h('span', { class: 'dc-pair' }, commuteBadge(), nowWorldClock(h), offWorkClock(h))),
+    h('header', { class: 'bp-head' }, h('h2', null, '오늘 탑승할 주문'), count, h('span', { class: 'dc-pair' }, morningBadge(), commuteBadge(), nowWorldClock(h), offWorkClock(h))),
     status,
     h('div', { class: 'bp-rail', 'aria-hidden': 'true' }),
     passesBox,
