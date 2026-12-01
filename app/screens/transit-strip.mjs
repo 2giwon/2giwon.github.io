@@ -1,15 +1,16 @@
 // 노선 띠(11-30). 역사 "열차 위치 표시기"처럼 역(정류장)을 한 줄로 늘어놓고 열차나 버스 배지를 실제 위치에 놓는다.
 // - 9호선 퇴근편(귀가편 드롭다운, 개화 방면), 9호선 출근편(출근편 타일, 증미역 기준), 6211(귀가편 드롭다운, 회사 앞 기준) 세 가지
 // - 드롭다운이 열려 있는 동안만 15초마다 Worker 에 묻는다. 닫으면 멈춘다
-// - 받은 위치를 목표로 2초 동안 부드럽게 옮기고, 열차는 상태가 그대로면 다음 기준 위치까지만 천천히 전진한다. 뒤로 가는 표시는 하지 않는다
+// - 추측 이동(12-01): 데이터 시각부터 지난 시간 x 평소 속도로 지금 위치를 그린다(transit-line.mjs makeTracker).
+//   새 위치를 받으면 뒤처진 만큼 4초 동안 따라잡고, 앞서 있으면 기다린다. 뒤로 가는 표시는 하지 않는다
 // - 로딩: 같은 높이의 회색 띠(역 점만). 실패: 역 이름은 그대로 두고 문구와 다시 시도. 빈 상태: 문구
 // 계산: transit-line.mjs(공통), subway.mjs(9호선), bus-pos.mjs(6211). 검사 표: personal-docs/2giwon.github.io/plans/2026-11-30-subway-band-tests.md
 
 import { h, failure } from '../dom.mjs';
 import { BUS_API } from '../commute.mjs';
-import { keepForward, creep, easeStep, TO_GAEHWA, EASE_MS } from '../transit-line.mjs';
+import { makeTracker, subwayEstimate, TO_GAEHWA } from '../transit-line.mjs';
 import { bandState, bandWindow, morningState, MORNING, freshness, STATION_NAMES } from '../subway.mjs';
-import { busState, BUS_WINDOW, BUS_STOP_NAMES, TO_NODEUL } from '../bus-pos.mjs';
+import { busState, busEstimate, BUS_WINDOW, BUS_STOP_NAMES, TO_NODEUL } from '../bus-pos.mjs';
 
 const POLL_MS = 15_000;
 const FRESH_MS = 5_000; // 응답이 안 와도 신선도 표시(지연, 중단)는 따로 다시 계산한다(codex P2 11-30)
@@ -49,7 +50,8 @@ const inBand = (pos, win) => pos >= win.from - 1e-9 && pos <= win.to + 1e-9;
  * 띠 하나를 만든다. cfg:
  * - path: Worker 경로, title: 띠 제목, dir: 진행 방향, names: 역 이름, baseText(win): 오른쪽 위 글자
  * - windowNow(pick), stateNow(result, pick): 띠 구간과 상태(subway.mjs, bus-pos.mjs)
- * - badge(t): 배지 안 글자와 읽기 문구, noteOf(state): 띠 위 한 줄(없으면 null), creeps: 상태가 그대로일 때 천천히 전진할지(열차만)
+ * - badge(t): 배지 안 글자와 읽기 문구, noteOf(state): 띠 위 한 줄(없으면 null)
+ * - estimate(t, 지난 초, 앞선 관측): 추측 위치(transit-line.mjs subwayEstimate, bus-pos.mjs busEstimate)
  * - source: 띠 아래 출처
  */
 function makeStrip(cfg) {
@@ -62,8 +64,9 @@ function makeStrip(cfg) {
   let frame = 0;
   let result = null; // null = 아직 못 받음(로딩), { ok, rows, fetchedAt } 또는 { ok: false, error }
   let fetching = false;
-  const moving = new Map(); // 차량 키 → { from, to, t0, station, status, badge }
-  const shown = new Map(); // 화면에 그린 위치(다음 응답 때 시작점이 된다)
+  const badges = new Map(); // 차량 키 → 띠 위 배지
+  // 차량별 추측 위치. 화면에 그린 위치를 기억해서 다음 응답 때 뒤로 가지 않고 이어서 움직인다
+  const tracker = makeTracker({ dir, estimate: cfg.estimate });
   let track = null;
   let freshSpan = null; // 차량이 있을 때 띠 아래 "업데이트 지연" 자리
 
@@ -94,7 +97,7 @@ function makeStrip(cfg) {
 
   function paint() {
     const win = cfg.windowNow(pick);
-    moving.clear();
+    badges.clear();
     freshSpan = null;
     const head = h('p', { class: 'ts-head' }, h('b', null, cfg.title), h('span', null, cfg.baseText(win)));
     if (!result) {
@@ -108,11 +111,11 @@ function makeStrip(cfg) {
     }
     const fresh = freshness(ageOf(result, Date.now()));
     const row = stationsRow(win, fresh.dim ? 'dim' : 'live');
-    const now = performance.now();
+    const now = Date.now();
     // 띠 밖으로 나간 차량의 위치 기억은 지운다. 6211 은 순환 노선이라 같은 번호판이 한 바퀴 돌아 다시 오는데,
     // 예전 위치가 남아 있으면 "뒤로 가지 않기"에 막혀 엉뚱한 정류장에 붙잡힌다(codex P2 11-30)
     const inside = new Set(state.trains.map((t) => t.key ?? t.no));
-    for (const key of shown.keys()) if (!inside.has(key)) shown.delete(key);
+    for (const key of [...tracker.keys()]) if (!inside.has(key)) tracker.forget(key);
     // 가까운 차량끼리 배지가 겹치지 않게 위아래 두 줄로 번갈아 놓는다.
     // 배지 폭이 역 간격(띠 폭의 1/6)보다 넓어서 1역 차이도 맞닿는다(출근편 양천향교 9054 와 가양 급행 9560)
     const lanes = new Map();
@@ -129,10 +132,9 @@ function makeStrip(cfg) {
       const look = cfg.badge(t);
       const badge = h('span', { class: `ts-train ${look.cls}${lanes.get(key) ? ' up' : ''}`, 'aria-label': look.label }, t.no, look.marks.map((m) => h('em', null, m)));
       row.append(badge);
-      const prev = shown.get(key);
-      const from = prev ?? t.pos;
-      const to = keepForward(prev ?? null, t.pos, dir);
-      moving.set(key, { from, to, t0: now, station: t.station, status: t.status, badge });
+      badges.set(key, badge);
+      // 같은 데이터를 다시 받아도 괜찮다. 추적기는 지금 화면 위치에서 이어 간다
+      tracker.update(key, t, now);
     }
     const note = cfg.noteOf(state);
     freshSpan = h('span', { class: 'cm-stale', hidden: !fresh.text }, fresh.text ?? '');
@@ -151,18 +153,15 @@ function makeStrip(cfg) {
 
   function animate() {
     cancelAnimationFrame(frame);
-    if (!running || !moving.size) return;
+    if (!running || !badges.size) return;
     const win = cfg.windowNow(pick);
     const step = () => {
-      const now = performance.now();
-      for (const [key, m] of moving) {
-        const dt = now - m.t0;
-        let pos = m.to;
-        if (dt < EASE_MS) pos = easeStep(m.from, m.to, dt);
-        else if (cfg.creeps) pos = creep(m.to, m.station, m.status, dir, (dt - EASE_MS) / 1000);
-        shown.set(key, pos);
-        m.badge.style.left = `${xPct(pos, win, dir)}%`;
-        m.badge.hidden = !inBand(pos, win);
+      const now = Date.now();
+      for (const [key, badge] of badges) {
+        const pos = tracker.positionAt(key, now);
+        if (pos == null) continue;
+        badge.style.left = `${xPct(pos, win, dir)}%`;
+        badge.hidden = !inBand(pos, win);
       }
       if (running) frame = requestAnimationFrame(step);
     };
@@ -183,7 +182,7 @@ function makeStrip(cfg) {
     // 받는 사이에 지나간 차량 기록은 지금 받은 목록에 없는 것만 지운다
     if (result.ok) {
       const alive = new Set(result.rows.map(cfg.keyOfRow));
-      for (const key of shown.keys()) if (!alive.has(key)) shown.delete(key);
+      for (const key of [...tracker.keys()]) if (!alive.has(key)) tracker.forget(key);
     }
     if (running) paint();
   }
@@ -194,14 +193,14 @@ function makeStrip(cfg) {
     setPick(p) {
       if (p === pick) return;
       pick = p;
-      shown.clear();
+      tracker.clear();
       if (running) paint();
     },
     start() {
       if (running) return;
       running = true;
       // 닫혀 있던 사이의 위치 기억은 믿지 않는다. 다시 열면 받은 위치에서 새로 시작한다
-      shown.clear();
+      tracker.clear();
       paint();
       void load();
       pollTimer = setInterval(() => {
@@ -243,7 +242,7 @@ export function subwayStrip({ morning = false } = {}) {
     stateNow: (result, pick) => (morning ? morningState(result) : bandState(result, pick)),
     badge: trainBadge,
     noteOf: trainNote,
-    creeps: true,
+    estimate: (t, sec) => subwayEstimate(t.pos, t.station, t.status, morning ? MORNING.dir : TO_GAEHWA, sec),
     keyOfRow: (r) => String(r.trainNo),
     source: SUBWAY_SOURCE,
   });
@@ -266,7 +265,7 @@ export function busStrip() {
       label: `6211 ${t.no}${t.low ? ', 저상버스' : ''}${t.last ? ', 막차' : ''}`,
     }),
     noteOf: () => null,
-    creeps: false,
+    estimate: busEstimate,
     keyOfRow: (r) => String(r.plainNo),
     source: BUS_SOURCE,
   });

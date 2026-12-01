@@ -29,6 +29,14 @@ export function slimSubway(raw) {
   return { ok: true, rows };
 }
 
+/** 서울시 시각 글자("2026-12-01 08:43:50", 한국 시각)를 ms 로. 못 읽으면 null */
+export function kstTime(text) {
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})[ T]?(\d{2}):?(\d{2}):?(\d{2})$/.exec(String(text ?? '').trim());
+  if (!m) return null;
+  const ms = Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:${m[6]}+09:00`);
+  return Number.isFinite(ms) ? ms : null;
+}
+
 /** 한 방면 열차만 띠에 놓을 모양으로. updn "0" 개화 방면(번호 줄어듦), "1" 중앙보훈병원 방면(번호 커짐) */
 function directionTrains(rows, updn, dir) {
   return (rows ?? [])
@@ -41,6 +49,8 @@ function directionTrains(rows, updn, dir) {
         station,
         status: String(r.trainSttus),
         pos: targetPos(station, String(r.trainSttus), dir),
+        // 이 상태가 된 시각. 추측 이동(12-01)이 여기서부터 지난 시간을 잰다
+        seenAt: kstTime(r.recptnDt),
         express,
         last: r.lstcarAt === '1',
         // 집 역 증미역(908)에는 급행이 서지 않는다

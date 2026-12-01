@@ -87,6 +87,18 @@ test('S7. 받은 지 30초 넘으면 "업데이트 지연", 2분 넘으면 "실�
   assert.deepEqual(freshness(121), { level: 'stop', text: '실시간 정보 일시 중단', dim: true });
 });
 
+test('S8. 열차마다 상태가 바뀐 시각(recptnDt, 한국 시각)을 seenAt 으로 들고 다닌다. 없거나 깨지면 null', () => {
+  const row = { trainNo: '9035', statnId: '1009000917', updnLine: '0', trainSttus: '2', directAt: '0', lstcarAt: '0' };
+  const [t] = gaehwaTrains([{ ...row, recptnDt: '2026-12-01 08:43:50' }]);
+  assert.equal(t.seenAt, Date.parse('2026-12-01T08:43:50+09:00'));
+  assert.equal(t.station, 917);
+  assert.equal(gaehwaTrains([{ ...row, recptnDt: null }])[0].seenAt, null);
+  assert.equal(gaehwaTrains([{ ...row, recptnDt: '어제' }])[0].seenAt, null);
+  // 출근편 열차도 같다
+  const [m] = morningTrains([{ ...row, updnLine: '1', recptnDt: '2026-12-01 08:43:50' }]);
+  assert.equal(m.seenAt, Date.parse('2026-12-01T08:43:50+09:00'));
+});
+
 // 출근편(11-30): 증미역(908)에서 중앙보훈병원 방면. 번호가 커지는 방향
 test('C1. 출근편은 중앙보훈병원 방면 열차만, 좌표는 번호가 커지는 방향', () => {
   const trains = morningTrains(ok0836().rows);

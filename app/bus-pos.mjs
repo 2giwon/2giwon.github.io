@@ -2,6 +2,9 @@
 // 검사 표: personal-docs/2giwon.github.io/plans/2026-11-30-subway-band-tests.md (B1~B6)
 // 실제 응답 확인(2026-11-30): sectOrd = 마지막으로 지난 정류장 순번, sectDist / fullSectDist 는 km, 회차점(56 상왕십리역)은 띠 밖
 
+import { advance } from './transit-line.mjs';
+import { kstTime } from './subway.mjs';
+
 export const BUS_FIELDS = ['sectOrd', 'sectDist', 'fullSectDist', 'stopFlag', 'plainNo', 'busType', 'islastyn', 'dataTm'];
 
 /** 띠: 회사 앞(80) 기준, 오는 쪽 3개 정류장(77)부터 노들역(83)까지. 정류장 순번이 커지는 쪽으로 간다 */
@@ -45,9 +48,32 @@ export function busTrains(rows) {
       no: String(r.plainNo).slice(-4),
       station: Number(r.sectOrd),
       pos: busPos(r),
+      // 위치를 잰 시각과 정류장 도착 표시. 추측 이동(12-01)이 쓴다
+      seenAt: kstTime(r.dataTm),
+      stopped: r.stopFlag === '1',
       low: r.busType === '1',
       last: r.islastyn === '1',
     }));
+}
+
+// 추측 이동(12-01). 실측(12-01 08:44~08:46, 70사8011): 위치는 15~25초마다 새로 재고, 받을 때 이미 10~20초 지나 있다.
+// 한 정류장 구간을 약 1분 40초에 갔다
+/** 모를 때 쓰는 평소 속도(정류장 / 초) */
+export const BUS_SPEED = 0.01;
+const BUS_SPEED_MAX = 0.03;
+
+/** 같은 버스의 앞선 관측(prev)과 지금 관측(cur)으로 잰 속도. 잴 수 없으면 null */
+export function busSpeed(prev, cur) {
+  if (!prev || prev.seenAt == null || cur.seenAt == null || cur.seenAt <= prev.seenAt) return null;
+  const v = (cur.pos - prev.pos) / ((cur.seenAt - prev.seenAt) / 1000);
+  if (!(v >= 0)) return null;
+  return Math.min(BUS_SPEED_MAX, v);
+}
+
+/** 6211: 받은 위치에서 sec 초 지난 지금의 추측 위치. 정류장에 서 있으면 그 자리, 다음 정류장을 넘지 않는다 */
+export function busEstimate(t, sec, prev) {
+  if (t.stopped) return t.pos;
+  return advance(t.pos, busSpeed(prev, t) ?? BUS_SPEED, sec, Math.floor(t.pos) + 1, 1);
 }
 
 /** 띠 하나의 상태: 실패, 빈 상태, 차량 있음 */
