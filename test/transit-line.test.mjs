@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { targetPos, keepForward, inWindow, TO_GAEHWA, aheadLimit, subwayEstimate, follow, makeTracker, CATCH_MS } from '../app/transit-line.mjs';
+import { targetPos, keepForward, inWindow, TO_GAEHWA, aheadLimit, subwayEstimate, follow, makeTracker, CATCH_PER_SEC, DWELL_SEC } from '../app/transit-line.mjs';
 import { gaehwaTrains } from '../app/subway.mjs';
 
 // 귀가편 노선 띠 공통 계산 검사(11-30). 검사 표: personal-docs/2giwon.github.io/plans/2026-11-30-subway-band-tests.md
@@ -60,8 +60,13 @@ test('T4. 추측 이동(12-01): 데이터 시각부터 지난 시간만큼 앞�
   // 진입 뒤에는 0.01 / 초로 그 역까지
   assert.ok(near(subwayEstimate(918.2, 918, '0', TO_GAEHWA, 10), 918.1));
   assert.ok(near(subwayEstimate(918.2, 918, '0', TO_GAEHWA, 60), 918));
-  // 도착(정차 중)은 정차 시간이 30초에서 2분까지 들쭉날쭉해서 추측하지 않는다
-  assert.ok(near(subwayEstimate(918, 918, '1', TO_GAEHWA, 120), 918));
+  // 도착(정차 중): 60초까지는 그 역. 그 뒤로는 0.01 / 초로 천천히 내보내되 역 간격 0.4 앞까지만(12-01 화면 기록: 9064 가 35초 멈췄다가 튐)
+  assert.equal(DWELL_SEC, 60);
+  assert.ok(near(subwayEstimate(918, 918, '1', TO_GAEHWA, 30), 918));
+  assert.ok(near(subwayEstimate(918, 918, '1', TO_GAEHWA, 60), 918));
+  assert.ok(near(subwayEstimate(918, 918, '1', TO_GAEHWA, 70), 917.9));
+  assert.ok(near(subwayEstimate(918, 918, '1', TO_GAEHWA, 300), 917.6));
+  assert.ok(near(subwayEstimate(908, 908, '1', 1, 300), 908.4));
   // 시각이 뒤집혀 지난 시간이 음수여도, 시작이 이미 한도를 지나 있어도 뒤로 끌어당기지 않는다
   assert.ok(near(subwayEstimate(917.8, 918, '2', TO_GAEHWA, -5), 917.8));
   assert.ok(near(subwayEstimate(917.0, 918, '2', TO_GAEHWA, 10), 917.0));
@@ -69,15 +74,17 @@ test('T4. 추측 이동(12-01): 데이터 시각부터 지난 시간만큼 앞�
   assert.ok(near(subwayEstimate(908.2, 908, '2', 1, 15), 908.5));
 });
 
-test('T5. 새 위치를 받으면: 뒤처져 있으면 CATCH_MS 동안 따라잡고, 앞서 있으면 추측이 지나갈 때까지 기다린다', () => {
-  assert.equal(CATCH_MS, 4000);
+test('T5. 새 위치를 받으면: 뒤처져 있으면 0.05 / 초로 따라잡고, 앞서 있으면 추측이 지나갈 때까지 기다린다', () => {
+  assert.equal(CATCH_PER_SEC, 0.05);
   assert.equal(follow({ shown0: null, est0: 917.6, estNow: 917.5, dir: TO_GAEHWA, sinceMs: 0 }), 917.5); // 처음 보는 열차
-  // 뒤처짐(개화 방면은 번호가 클수록 뒤): 화면 918, 추측 917.6
+  // 뒤처짐(개화 방면은 번호가 클수록 뒤): 화면 918, 추측 917.6. 차이 0.4 를 8초에 걸쳐 줄인다
   const behind = (sinceMs, estNow) => follow({ shown0: 918, est0: 917.6, estNow, dir: TO_GAEHWA, sinceMs });
   assert.ok(near(behind(0, 917.6), 918));
-  assert.ok(near(behind(CATCH_MS, 917.5), 917.5));
-  const mid = behind(2000, 917.55);
-  assert.ok(mid < 918 && mid > 917.55, `따라잡는 중 ${mid}`);
+  assert.ok(near(behind(4000, 917.6), 917.8)); // 4초에 0.2 만
+  assert.ok(near(behind(8000, 917.5), 917.5));
+  assert.ok(near(behind(20_000, 917.4), 917.4));
+  // 작은 차이는 금방 끝난다: 0.05 는 1초
+  assert.ok(near(follow({ shown0: 918, est0: 917.95, estNow: 917.95, dir: TO_GAEHWA, sinceMs: 1000 }), 917.95));
   // 앞섬: 화면 917.2, 추측 917.6 → 917.2 에 머물다가 추측이 지나가면 따라간다
   const ahead = (estNow) => follow({ shown0: 917.2, est0: 917.6, estNow, dir: TO_GAEHWA, sinceMs: 9000 });
   assert.ok(near(ahead(917.4), 917.2));
@@ -143,6 +150,28 @@ test('T8. 추적기: 데이터 시각이 없거나 미래면 지난 시간 0, 3�
   tracker.forget('d');
   assert.equal(tracker.positionAt('d', 3000), null);
   assert.deepEqual([...tracker.keys()].sort(), ['a', 'b', 'c']);
+});
+
+test('T10. 12-01 화면 기록의 9064: 등촌 도착 뒤 70초에 출발, 그 소식이 25초 늦게 와도 1초에 역 간격 0.08 넘게 튀지 않는다', () => {
+  const dir = 1; // 출근편(중앙보훈병원 방면)
+  const t0 = kst('09:20:00');
+  const tracker = makeTracker({ dir, estimate: (t, sec) => subwayEstimate(t.pos, t.station, t.status, dir, sec) });
+  const arrived = { pos: 909, station: 909, status: '1', seenAt: t0 };
+  const departed = { pos: targetPos(909, '2', dir), station: 909, status: '2', seenAt: t0 + 70_000 };
+  let prev = null;
+  let biggest = 0;
+  for (let now = t0 + 5000; now <= t0 + 140_000; now += 1000) {
+    // 15초마다 받는다. 출발 소식은 t0+95초부터 온다
+    if ((now - t0 - 5000) % 15_000 === 0) tracker.update('9064', now >= t0 + 95_000 ? departed : arrived, now);
+    const pos = tracker.positionAt('9064', now);
+    if (prev !== null) {
+      assert.ok(pos >= prev - 1e-9, `뒤로 감 ${prev} → ${pos}`);
+      biggest = Math.max(biggest, pos - prev);
+    }
+    prev = pos;
+  }
+  assert.ok(biggest <= 0.08, `가장 크게 튄 1초: ${biggest}`);
+  assert.ok(near(prev, 909.8), `끝에는 염창 진입 자리: ${prev}`);
 });
 
 test('T9. 폰 시계가 뒤로 맞춰져도 마지막으로 그린 위치보다 뒤로 가지 않는다(codex P2 12-01)', () => {
