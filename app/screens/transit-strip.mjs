@@ -1,5 +1,6 @@
 // 노선 띠(11-30). 역사 "열차 위치 표시기"처럼 역(정류장)을 한 줄로 늘어놓고 열차나 버스 배지를 실제 위치에 놓는다.
-// - 9호선 퇴근편(귀가편 드롭다운, 개화 방면), 9호선 출근편(출근편 타일, 증미역 기준), 6211(귀가편 드롭다운, 회사 앞 기준) 세 가지
+// - 9호선 퇴근편(귀가편 드롭다운, 개화 방면), 9호선 출근편(출근편 타일, 증미역 기준), 6211(귀가편 드롭다운, 회사 앞 기준),
+//   4호선(귀가편 드롭다운, 이촌역 기준 사당 방면, 지하철 추천일 때만, 12-02) 네 가지
 // - 드롭다운이 열려 있는 동안만 15초마다 Worker 에 묻는다. 닫으면 멈춘다
 // - 추측 이동(12-01): 데이터 시각부터 지난 시간 x 평소 속도로 지금 위치를 그린다(transit-line.mjs makeTracker).
 //   새 위치를 받으면 뒤처진 만큼 역 간격 0.05 / 초로 따라잡고, 앞서 있으면 기다린다. 뒤로 가는 표시는 하지 않는다.
@@ -10,13 +11,14 @@
 import { h, failure } from '../dom.mjs';
 import { BUS_API } from '../commute.mjs';
 import { makeTracker, subwayEstimate, TO_GAEHWA } from '../transit-line.mjs';
-import { bandState, bandWindow, morningState, MORNING, freshness, STATION_NAMES } from '../subway.mjs';
+import { bandState, bandWindow, morningState, MORNING, freshness, STATION_NAMES, LINE4, LINE4_NAMES, line4State } from '../subway.mjs';
 import { busState, busEstimate, BUS_WINDOW, BUS_STOP_NAMES, TO_NODEUL } from '../bus-pos.mjs';
 
 const POLL_MS = 15_000;
 const FRESH_MS = 5_000; // 응답이 안 와도 신선도 표시(지연, 중단)는 따로 다시 계산한다(codex P2 11-30)
 const TIMEOUT_MS = 10_000; // 멈춘 요청이 다음 요청을 영영 막지 않게 끊는다
 const SUBWAY_SOURCE = '급행은 증미역에 서지 않아요. 서울 열린데이터광장 (공공누리 1유형)';
+const LINE4_SOURCE = '서울 열린데이터광장 (공공누리 1유형)';
 const BUS_SOURCE = '서울특별시 버스정보, 공공데이터포털';
 const STATUS_TEXT = { 3: '전역 출발', 0: '진입', 1: '도착', 2: '출발' };
 
@@ -223,10 +225,14 @@ function makeStrip(cfg) {
 const trainBadge = (t) => ({
   cls: t.express ? 'express' : 'local',
   marks: [t.express ? '급' : null, t.last ? '막' : null].filter(Boolean),
-  label: `${t.no} ${t.express ? `급행, ${t.note}` : '일반'}${t.last ? ', 막차' : ''}`,
+  label: `${t.no} ${t.express ? `급행${t.note ? `, ${t.note}` : ''}` : '일반'}${t.last ? ', 막차' : ''}`,
 });
-const trainNote = (state) =>
-  state.next ? `이번 일반열차 ${state.next.no}: ${STATION_NAMES[state.next.station] ?? state.next.station}역 ${STATUS_TEXT[state.next.status] ?? ''}` : '이번 일반열차 정보 없음';
+/** 띠 위 한 줄. 9호선은 급행이 섞여 "이번 일반열차", 4호선은 "이번 열차" */
+const nextNote =
+  (names, word) =>
+  (state) =>
+    state.next ? `${word} ${state.next.no}: ${names[state.next.station] ?? state.next.station}역 ${STATUS_TEXT[state.next.status] ?? ''}` : `${word} 정보 없음`;
+const trainNote = nextNote(STATION_NAMES, '이번 일반열차');
 
 /**
  * 9호선 노선 띠. morning 이면 출근편(증미역 기준, 중앙보훈병원 방면, 11-30 사용자 추가 요청),
@@ -246,6 +252,25 @@ export function subwayStrip({ morning = false } = {}) {
     estimate: (t, sec) => subwayEstimate(t.pos, t.station, t.status, morning ? MORNING.dir : TO_GAEHWA, sec),
     keyOfRow: (r) => String(r.trainNo),
     source: SUBWAY_SOURCE,
+  });
+}
+
+/** 4호선 노선 띠(12-02): 이촌역 기준, 사당 방면. 귀가편 추천이 지하철일 때만 commute.mjs 가 보이고 켠다 */
+export function line4Strip() {
+  return makeStrip({
+    path: '/subway4',
+    cls: 'ts-line4',
+    title: '4호선 사당 방면',
+    dir: LINE4.dir,
+    names: LINE4_NAMES,
+    baseText: () => '기준 이촌역',
+    windowNow: () => LINE4.window,
+    stateNow: (result) => line4State(result),
+    badge: trainBadge,
+    noteOf: nextNote(LINE4_NAMES, '이번 열차'),
+    estimate: (t, sec) => subwayEstimate(t.pos, t.station, t.status, LINE4.dir, sec),
+    keyOfRow: (r) => String(r.trainNo),
+    source: LINE4_SOURCE,
   });
 }
 

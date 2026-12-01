@@ -5,7 +5,7 @@
 // 인증키는 Cloudflare 비밀값 SEOUL_BUS_KEY 에 공공데이터포털의 "일반 인증키(Encoding)" 를 그대로 넣는다.
 
 import { handleBoard, createOwnerCache, durableStore, SessionBoard } from './board.mjs';
-import { handleSubway, createSubwayCache } from './subway.mjs';
+import { handleSubway, createSubwayCache, handleSubway4, createSubway4Cache } from './subway.mjs';
 import { handleBusPos, createBusPosCache } from './bus-pos.mjs';
 
 const ROUTE_ID = '100100289'; // 6211
@@ -21,6 +21,8 @@ let recent = null; // { at, body } 최근 결과(20초)
 const ownerCache = createOwnerCache();
 // 9호선 노선 띠(11-30)도 같은 Worker 의 /subway 경로에서 돈다
 const subwayCache = createSubwayCache();
+// 4호선 노선 띠(12-02)는 /subway4 경로. 저장 칸은 9호선과 따로
+const subway4Cache = createSubway4Cache();
 // 6211 버스 노선 띠(11-30)는 /bus-pos 경로
 const busPosCache = createBusPosCache();
 
@@ -43,6 +45,9 @@ export default {
     }
     if (path === '/subway') {
       return handleSubway(request, env, { fetchImpl: fetch, now: Date.now, cache: subwayCache });
+    }
+    if (path === '/subway4') {
+      return handleSubway4(request, env, { fetchImpl: fetch, now: Date.now, cache: subway4Cache });
     }
     if (path === '/bus-pos') {
       return handleBusPos(request, env, { fetchImpl: fetch, now: Date.now, cache: busPosCache });

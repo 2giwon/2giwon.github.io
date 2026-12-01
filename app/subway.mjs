@@ -37,10 +37,27 @@ export function kstTime(text) {
   return Number.isFinite(ms) ? ms : null;
 }
 
-/** 한 방면 열차만 띠에 놓을 모양으로. updn "0" 개화 방면(번호 줄어듦), "1" 중앙보훈병원 방면(번호 커짐) */
-function directionTrains(rows, updn, dir) {
-  return (rows ?? [])
-    .filter((r) => r.updnLine === updn && /^\d+$/.test(String(r.statnId ?? '')))
+/**
+ * 같은 열차가 여러 줄이면 상태가 바뀐 시각(recptnDt)이 가장 늦은 줄 하나만 남긴다. 시각이 같으면 먼저 나온 줄.
+ * 4호선 실제 응답(12-02 08:30)에 같은 열차가 두 줄씩 왔다(4539 동작 도착과 출발, 4305 는 똑같은 줄 두 번). 9호선은 중복이 없었다
+ */
+function latestPerTrain(rows) {
+  const best = new Map();
+  for (const r of rows) {
+    const key = String(r.trainNo);
+    const prev = best.get(key);
+    if (!prev || (kstTime(r.recptnDt) ?? -Infinity) > (kstTime(prev.recptnDt) ?? -Infinity)) best.set(key, r);
+  }
+  return [...best.values()];
+}
+
+/**
+ * 한 방면 열차만 띠에 놓을 모양으로. 9호선은 updn "0" 개화 방면(번호 줄어듦), "1" 중앙보훈병원 방면(번호 커짐).
+ * expressNote: 급행에 붙일 글(9호선은 "증미 통과", 4호선은 없음)
+ */
+function directionTrains(rows, updn, dir, expressNote = '증미 통과') {
+  // 방면을 먼저 고르고 중복을 지운다. 같은 번호가 두 방면에 다 있으면 방면마다 따로 본다(리뷰 P2 12-02)
+  return latestPerTrain((rows ?? []).filter((r) => r.updnLine === updn && /^\d+$/.test(String(r.statnId ?? ''))))
     .map((r) => {
       const station = Number(String(r.statnId).slice(-3));
       const express = r.directAt === '1';
@@ -54,7 +71,7 @@ function directionTrains(rows, updn, dir) {
         express,
         last: r.lstcarAt === '1',
         // 집 역 증미역(908)에는 급행이 서지 않는다
-        note: express ? '증미 통과' : null,
+        note: express ? expressNote : null,
       };
     });
 }
@@ -80,19 +97,22 @@ export function bandWindow(pick) {
 
 export const bandTrains = (trains, base) => trains.filter((t) => inWindow(t.pos, base));
 
-/** 이번 일반열차: 기준역에 아직 닿지 않은 일반열차 중 가장 가까운 것. dir 은 진행 방향 */
-export function nextLocal(trains, base, dir = TO_GAEHWA) {
-  const coming = trains.filter((t) => !t.express && (base - t.pos) * dir > 0);
+/**
+ * 이번 일반열차: 기준역에 아직 닿지 않은 일반열차 중 가장 가까운 것. dir 은 진행 방향.
+ * skipExpress 가 false 면 급행도 고른다(4호선: 급행이 이촌역을 지나친다는 근거가 없다, 리뷰 12-02)
+ */
+export function nextLocal(trains, base, dir = TO_GAEHWA, skipExpress = true) {
+  const coming = trains.filter((t) => !(skipExpress && t.express) && (base - t.pos) * dir > 0);
   if (!coming.length) return null;
   return coming.reduce((a, b) => (Math.abs(base - b.pos) < Math.abs(base - a.pos) ? b : a));
 }
 
-/** 띠 하나의 상태: 실패, 빈 상태, 열차 있음 */
-function lineState(result, trainsOf, window, dir) {
-  if (!result?.ok) return { kind: 'fail', message: '9호선 위치를 못 받았어요', window, trains: [], next: null };
+/** 띠 하나의 상태: 실패, 빈 상태, 열차 있음. line 은 실패 문구에 쓰는 노선 이름 */
+function lineState(result, trainsOf, window, dir, line = '9호선', skipExpress = true) {
+  if (!result?.ok) return { kind: 'fail', message: `${line} 위치를 못 받았어요`, window, trains: [], next: null };
   const all = trainsOf(result.rows);
   const trains = bandTrains(all, window.base);
-  const next = nextLocal(all, window.base, dir);
+  const next = nextLocal(all, window.base, dir, skipExpress);
   if (!trains.length) return { kind: 'empty', message: '지금 이 구간에 열차가 없어요', window, trains, next };
   return { kind: 'ok', message: null, window, trains, next };
 }
@@ -101,6 +121,21 @@ function lineState(result, trainsOf, window, dir) {
 export const bandState = (result, pick) => lineState(result, gaehwaTrains, bandWindow(pick), TO_GAEHWA);
 /** 출근편 띠: 증미역 기준, 중앙보훈병원 방면 */
 export const morningState = (result) => lineState(result, morningTrains, MORNING.window, MORNING.dir);
+
+// 4호선 노선 띠(12-02 사용자 요청). 귀가편 "이촌역 → 4호선 → 9호선" 경로의 첫 구간.
+// 실제 응답 확인(12-02 08:16, 공개 시험 키): updnLine "1" = 사당, 오이도 방면, statnId 끝 세 자리 = 역 순서(사당 433). 이촌에서 동작으로 가면 번호가 커진다
+export const ICHON = 430;
+export const TO_SADANG = 1;
+export const LINE4 = { updn: '1', dir: TO_SADANG, window: { base: ICHON, from: ICHON - WINDOW_SPAN, to: ICHON + WINDOW_SPAN } };
+/** 4호선 역 이름. 띠(427~433)와 "이번 열차"가 가리킬 만한 앞쪽 역까지 */
+export const LINE4_NAMES = {
+  420: '혜화', 421: '동대문', 422: '동대문역사문화공원', 423: '충무로', 424: '명동', 425: '회현', 426: '서울역', 427: '숙대입구', 428: '삼각지', 429: '신용산', 430: '이촌',
+  431: '동작', 432: '이수', 433: '사당', 434: '남태령',
+};
+export const line4Trains = (rows) => directionTrains(rows, LINE4.updn, LINE4.dir, null);
+export const line4State = (result) => lineState(result, line4Trains, LINE4.window, LINE4.dir, '4호선', false);
+/** 4호선 띠는 귀가편 추천이 지하철(이촌역 → 4호선 → 9호선)일 때만 보이고 받는다(12-02 사용자 결정) */
+export const line4Visible = (pick) => pick === 'subway';
 
 /** 받은 지 30초가 넘으면 지연, 2분이 넘으면 중단(열차 반투명) */
 export function freshness(ageSec) {

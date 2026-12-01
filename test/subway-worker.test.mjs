@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { handleSubway, createSubwayCache, SUBWAY_CACHE_MS } from '../worker/subway.mjs';
+import { handleSubway, createSubwayCache, SUBWAY_CACHE_MS, handleSubway4, createSubway4Cache } from '../worker/subway.mjs';
 import worker from '../worker/bus-6211.js';
 
 // Worker /subway 경로 검사(11-30). 검사 표: personal-docs/2giwon.github.io/plans/2026-11-30-subway-band-tests.md (W1~W3)
@@ -81,6 +81,36 @@ test('W3. 서울시 오류나 접속 실패면 502 와 문구를 돌려주고, �
   const broken = fakeSeoul('<html>점검 중</html>');
   const res3 = await handleSubway(req(), ENV, deps(broken));
   assert.equal(res3.status, 502);
+});
+
+test('W5. /subway4 는 작업노트 주소만 받고 4호선만 물어본다. 저장해 둔 결과는 9호선과 섞이지 않는다', async () => {
+  const req4 = (origin = NOTES) => new Request('https://w.example/subway4', { headers: origin ? { Origin: origin } : {} });
+  const seoul4 = fakeSeoul(fixture('subway-4-made-20261202.json'));
+  const evil = await handleSubway4(req4('https://evil.example'), ENV, deps(seoul4));
+  assert.equal(evil.status, 403);
+  const res = await handleSubway4(req4(), ENV, deps(seoul4));
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).rows.length, 8);
+  assert.equal(seoul4.calls[0], 'http://swopenAPI.seoul.go.kr/api/subway/subway-key-123/json/realtimePosition/0/200/4%ED%98%B8%EC%84%A0');
+
+  // Worker 안에서는 /subway 와 /subway4 가 저장 칸을 따로 쓴다: 9호선을 받은 직후 4호선을 물어도 9호선 결과가 오지 않는다
+  const nine = await worker.fetch(new Request('https://w.example/subway', { headers: { Origin: NOTES } }), {}, {});
+  assert.equal(nine.status, 500);
+  const four = await worker.fetch(req4('https://evil.example'), ENV, {});
+  assert.equal(four.status, 403);
+  const fourNoKey = await worker.fetch(req4(), {}, {});
+  assert.equal(fourNoKey.status, 500);
+  assert.match((await fourNoKey.json()).error, /SEOUL_SUBWAY_KEY/);
+  // 같은 Worker 안에서 9호선을 받은 직후(10초 안) 4호선을 물어도 9호선 결과가 아니라 서울시에 4호선을 묻는다
+  const seoul = fakeSeoul(fixture('subway-9-20261130-0836.json'));
+  const cache9 = createSubwayCache();
+  const cache4 = createSubway4Cache();
+  await handleSubway(req(), ENV, deps(seoul, () => 1_000_000, cache9));
+  const fourBody = await (await handleSubway4(req4(), ENV, deps(seoul4, () => 1_000_001, cache4))).json();
+  assert.equal(fourBody.rows.length, 8);
+  assert.notEqual(cache9, cache4);
+  const src = readFileSync(new URL('../worker/bus-6211.js', import.meta.url), 'utf8');
+  assert.match(src, /handleSubway4\(request, env, \{[^}]*cache: subway4Cache/);
 });
 
 test('W3. Worker 가 /subway 를 handleSubway 로 보내고, 6211 도착 경로(/)와 /board 는 그대로', async () => {

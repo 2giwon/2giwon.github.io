@@ -10,7 +10,8 @@
 import { h, skeleton, failure } from '../dom.mjs';
 import { vehicleSvg } from '../icons.mjs';
 import { BUS_API, commuteMode, catchableBus, homePlan, badgeText, waitText, dataAgeSec, busList, staleText, ROUTE } from '../commute.mjs';
-import { subwayStrip, busStrip } from './transit-strip.mjs';
+import { subwayStrip, busStrip, line4Strip } from './transit-strip.mjs';
+import { line4Visible } from '../subway.mjs';
 
 const TICK_MS = 30_000;
 const REPAINT_MS = 10_000; // 받은 정보로 남은 시간만 다시 계산하는 간격
@@ -48,10 +49,28 @@ export function commuteBadge() {
   const strip = subwayStrip();
   // 6211 노선 띠(11-30)도 같은 방식. 9호선 띠 위에 둔다
   const busBand = busStrip();
-  // PC 에서는 왼쪽 칸(추천, 6211 도착)과 오른쪽 칸(노선 띠 두 개)으로 나눈다(12-01 사용자 요청). 폰은 CSS 가 위에서 아래로 쌓는다.
+  // 4호선 노선 띠(12-02). 귀가편 추천이 지하철(이촌역 → 4호선 → 9호선)일 때만 보이고 받는다(사용자 결정). 6211 띠와 9호선 띠 사이에 둔다
+  const line4 = line4Strip();
+  let pick = 'bus';
+  line4.el.hidden = true;
+  // PC 에서는 왼쪽 칸(추천, 6211 도착)과 오른쪽 칸(노선 띠)으로 나눈다(12-01 사용자 요청). 폰은 CSS 가 위에서 아래로 쌓는다.
   // 로딩과 실패도 같은 칸 배치를 써서 값이 도착할 때 화면이 밀리지 않게 한다
-  const lines = h('div', { class: 'cm-lines' }, busBand.el, strip.el);
+  const lines = h('div', { class: 'cm-lines' }, busBand.el, line4.el, strip.el);
   const columns = (main, foot = null) => [h('div', { class: 'cm-main' }, ...main), lines, foot].filter(Boolean);
+
+  /** 4호선 띠: 드롭다운이 열려 있고 지하철 추천일 때만 켠다 */
+  const syncLine4 = () => {
+    const show = line4Visible(pick);
+    line4.el.hidden = !show;
+    if (open && show) line4.start();
+    else line4.stop();
+  };
+  /** 귀가편 추천이 바뀌면 9호선 띠 기준역과 4호선 띠를 같이 바꾼다 */
+  const setPick = (p) => {
+    pick = p;
+    strip.setPick(p);
+    syncLine4();
+  };
 
   const setOpen = (v) => {
     open = v;
@@ -64,6 +83,7 @@ export function commuteBadge() {
       busBand.stop();
       strip.stop();
     }
+    syncLine4();
   };
   // PC, 폰, 키보드 모두 누르면 열고 다시 누르면 닫는다. 바깥을 누르거나 Esc 도 닫는다.
   // PC 는 원래 마우스를 올리면 열렸는데, 드롭다운이 화면 폭 전체로 커지면서 지나가기만 해도 탑승권을 가려 누르면 열기로 바꿨다(12-01 사용자 결정)
@@ -128,7 +148,7 @@ export function commuteBadge() {
           ? `지하철이 ${plan.diffMin}분 빨라요`
           : '지하철로 가세요';
     const hurry = bus?.late && plan.pick === 'bus' ? [h('p', { class: 'cm-hurry' }, '지금 바로 나가야 탈 수 있어요')] : [];
-    strip.setPick(plan.pick);
+    setPick(plan.pick);
     drop.replaceChildren(
       ...columns(
         [
@@ -175,7 +195,7 @@ export function commuteBadge() {
       paintTile('fail', { badgeText: '!', label: `귀가편: 6211 정보를 못 받았어요 (${e.message}). 누르면 자세히` });
       const sub = new Date(Date.now() + ROUTE.subwayTotalMin * 60_000);
       // 6211 정보가 없으면 지하철 추천이라 9호선 띠는 동작역 기준. 두 정보는 따로 실패한다
-      strip.setPick('subway');
+      setPick('subway');
       drop.replaceChildren(
         ...columns([
           failure(`6211 도착 정보를 받지 못했어요 (${e.message})`, () => void load(true)),
@@ -222,6 +242,7 @@ export function commuteBadge() {
     clearInterval(repaint);
     strip.stop();
     busBand.stop();
+    line4.stop();
     document.removeEventListener('visibilitychange', onVisible);
     document.removeEventListener('click', onDocClick);
     document.removeEventListener('keydown', onKey);

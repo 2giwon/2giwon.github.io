@@ -1,0 +1,13 @@
+{
+  "errorMessage": { "status": 200, "code": "INFO-000", "message": "정상 처리되었습니다.", "link": "", "developerMessage": "", "total": 8 },
+  "realtimePositionList": [
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000426", "statnNm": "서울역", "trainNo": "4101", "recptnDt": "2026-12-02 18:20:05", "updnLine": "1", "statnTid": "1004000456", "statnTnm": "오이도", "trainSttus": "2", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000428", "statnNm": "삼각지", "trainNo": "4103", "recptnDt": "2026-12-02 18:20:10", "updnLine": "1", "statnTid": "1004000433", "statnTnm": "사당", "trainSttus": "1", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000430", "statnNm": "이촌", "trainNo": "4105", "recptnDt": "2026-12-02 18:20:12", "updnLine": "1", "statnTid": "1004000456", "statnTnm": "오이도", "trainSttus": "0", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000432", "statnNm": "총신대입구(이수)", "trainNo": "4107", "recptnDt": "2026-12-02 18:20:02", "updnLine": "1", "statnTid": "1004000456", "statnTnm": "오이도", "trainSttus": "2", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000434", "statnNm": "남태령", "trainNo": "4109", "recptnDt": "2026-12-02 18:19:58", "updnLine": "1", "statnTid": "1004000456", "statnTnm": "오이도", "trainSttus": "1", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000429", "statnNm": "신용산", "trainNo": "4202", "recptnDt": "2026-12-02 18:20:07", "updnLine": "0", "statnTid": "1004000409", "statnTnm": "불암산", "trainSttus": "1", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000431", "statnNm": "동작", "trainNo": "4204", "recptnDt": "2026-12-02 18:20:01", "updnLine": "0", "statnTid": "1004000409", "statnTnm": "불암산", "trainSttus": "2", "directAt": "0", "lstcarAt": "0" },
+    { "subwayId": "1004", "subwayNm": "4호선", "statnId": "1004000455", "statnNm": "정왕", "trainNo": "4408", "recptnDt": "2026-12-02 18:20:00", "updnLine": "1", "statnTid": "1004000456", "statnTnm": "오이도", "trainSttus": "1", "directAt": "1", "lstcarAt": "0" }
+  ]
+}

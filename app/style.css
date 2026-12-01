@@ -807,6 +807,8 @@ button.primary {
 .ts-train.express { background: #d6453b; }
 .ts-train.bus { background: var(--bus, #2fbf5b); color: #04230f; }
 .ts.ts-bus { --line9: var(--bus, #2fbf5b); } /* 6211 띠는 지선버스 초록 선 */
+.ts.ts-line4 { --line9: #00a5de; } /* 4호선 띠는 4호선 하늘색 선(12-02) */
+.ts.ts-line4 .ts-train.local { background: #00a5de; color: #04202b; }
 .ts-train em { font-style: normal; font-size: 10px; padding: 0 3px; border-radius: 4px; background: rgba(255, 255, 255, .25); }
 .ts-track.dim .ts-train { opacity: .45; }
 .ts-empty { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
