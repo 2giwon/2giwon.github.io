@@ -761,6 +761,27 @@ button.primary {
   .cm-drop { left: 0; right: 0; width: auto; }
 }
 .cm-row span { word-break: keep-all; }
+/* PC(12-01 사용자 요청): 드롭다운을 그림 아래 320px 대신 탑승권 머리줄 폭 전체로 펼친다(폰과 같은 방식).
+   귀가편은 왼쪽 칸에 추천과 6211 도착, 오른쪽 넓은 칸에 노선 띠 두 개. 노선 띠 글자와 배지도 조금 키운다 */
+@media (min-width: 760px) {
+  /* 두 칸은 화면 폭이 아니라 머리줄 폭으로 정한다. 960~1180px 화면은 오른쪽 사이드 칸 때문에 머리줄이 550px 남짓이라
+     두 칸이면 노선 띠 칸이 150px 남짓만 남아 역 이름이 겹친다(codex P2 12-01). 머리줄이 700px 이상일 때만 나눈다 */
+  .bp-head { position: relative; container-type: inline-size; }
+  .cm { position: static; }
+  .cm-drop { left: 0; right: 0; width: auto; padding: 18px 22px; }
+  .cm-drop .ts-head { font-size: 14px; }
+  .cm-drop .ts-stop small { font-size: 12px; }
+  .cm-drop .ts-train { font-size: 12px; padding: 2px 6px; }
+  .cm-drop .ts-foot { font-size: 11px; }
+}
+@container (min-width: 700px) {
+  .cm-split { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); column-gap: 32px; align-items: start; }
+  .cm-split[hidden] { display: none; }
+  .cm-split > .cm-main { grid-column: 1; grid-row: 1; }
+  .cm-split > .cm-lines { grid-column: 2; grid-row: 1 / span 2; }
+  .cm-split > .cm-foot { grid-column: 1; grid-row: 2; }
+  .cm-split > .cm-lines > .ts:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+}
 /* 9호선 노선 띠(11-30): 역사 열차 위치 표시기처럼 역 점을 한 줄로, 열차 배지는 실제 위치에. 왼쪽이 기준역 뒤쪽, 오른쪽이 개화 쪽 */
 .ts { --line9: #bdb092; margin: 12px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
 .ts-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 4px; font-size: 13px; }

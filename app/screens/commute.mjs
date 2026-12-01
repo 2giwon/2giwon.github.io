@@ -38,7 +38,7 @@ export function commuteBadge() {
   const icon = h('span', { class: 'cm-icon', html: vehicleSvg('bus') });
   const badge = h('span', { class: 'cm-badge' });
   const tile = h('button', { type: 'button', class: 'cm-tile loading', 'aria-expanded': 'false', 'aria-controls': id, 'aria-label': '귀가편 불러오는 중' }, icon, badge);
-  const drop = h('div', { class: 'cm-drop', id, role: 'region', 'aria-label': '귀가편 자세히', hidden: true });
+  const drop = h('div', { class: 'cm-drop cm-split', id, role: 'region', 'aria-label': '귀가편 자세히', hidden: true });
   const wrap = h('div', { class: 'cm', hidden: true }, tile, drop);
   let loading = false;
   let lastMode = null;
@@ -48,6 +48,10 @@ export function commuteBadge() {
   const strip = subwayStrip();
   // 6211 노선 띠(11-30)도 같은 방식. 9호선 띠 위에 둔다
   const busBand = busStrip();
+  // PC 에서는 왼쪽 칸(추천, 6211 도착)과 오른쪽 칸(노선 띠 두 개)으로 나눈다(12-01 사용자 요청). 폰은 CSS 가 위에서 아래로 쌓는다.
+  // 로딩과 실패도 같은 칸 배치를 써서 값이 도착할 때 화면이 밀리지 않게 한다
+  const lines = h('div', { class: 'cm-lines' }, busBand.el, strip.el);
+  const columns = (main, foot = null) => [h('div', { class: 'cm-main' }, ...main), lines, foot].filter(Boolean);
 
   const setOpen = (v) => {
     open = v;
@@ -61,22 +65,11 @@ export function commuteBadge() {
       strip.stop();
     }
   };
-  // PC: 마우스를 올리면 열리고 떠나면 0.2초 뒤 닫힌다(틈을 지나는 동안 닫히지 않게, codex P2 11-27). 폰과 키보드: 누르면 열고 닫기
-  const hover = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
-  let closeTimer = null;
-  if (hover) {
-    wrap.addEventListener('mouseenter', () => {
-      clearTimeout(closeTimer);
-      setOpen(true);
-    });
-    wrap.addEventListener('mouseleave', () => {
-      closeTimer = setTimeout(() => setOpen(false), 200);
-    });
-  }
-  tile.addEventListener('click', (e) => {
+  // PC, 폰, 키보드 모두 누르면 열고 다시 누르면 닫는다. 바깥을 누르거나 Esc 도 닫는다.
+  // PC 는 원래 마우스를 올리면 열렸는데, 드롭다운이 화면 폭 전체로 커지면서 지나가기만 해도 탑승권을 가려 누르면 열기로 바꿨다(12-01 사용자 결정)
+  tile.addEventListener('click', () => {
     if (tile.classList.contains('manual')) return void load(true);
-    // 마우스로 누르면 올리는 순간 이미 열려 있어 "닫기"가 되면 바로 닫혀 버린다. 키보드(e.detail 0)와 손가락은 열고 닫기(codex P2 11-27)
-    setOpen(hover && e.detail > 0 ? true : !open);
+    setOpen(!open);
   });
   const onDocClick = (e) => {
     if (open && !wrap.contains(e.target)) setOpen(false);
@@ -137,24 +130,26 @@ export function commuteBadge() {
     const hurry = bus?.late && plan.pick === 'bus' ? [h('p', { class: 'cm-hurry' }, '지금 바로 나가야 탈 수 있어요')] : [];
     strip.setPick(plan.pick);
     drop.replaceChildren(
-      h('p', { class: `cm-summary ${b.tone}` }, b.text),
-      ...hurry,
-      arrivals,
-      h(
-        'div',
-        { class: 'cm-rows' },
-        h('div', { class: `cm-row bus${plan.pick === 'bus' ? ' best' : ''}` }, h('span', null, '6211 → 노들역 → 9호선'), h('b', null, plan.bus ? `집 ${hhmm(plan.bus.homeAt)}` : '모름')),
-        h('div', { class: `cm-row subway${plan.pick === 'subway' ? ' best' : ''}` }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(plan.subway.homeAt)}`))
-      ),
-      h('p', { class: `cm-verdict ${plan.pick}` }, verdict),
-      busBand.el,
-      strip.el,
-      h(
-        'p',
-        { class: 'cm-foot' },
-        h('span', { class: stale ? 'cm-stale' : '' }, stale ?? `${hhmm(new Date(now.getTime() - ageSec * 1000))} 서울시 정보 기준`),
-        // 18:00 뒤에는 자동으로 받지 않으니 다시 받는 버튼을 둔다. 오래된 정보일 때도 다시 받게
-        modeAt(now) === 'manual' || stale ? h('button', { type: 'button', class: 'cm-check', onclick: () => void load(true) }, '다시 확인') : null
+      ...columns(
+        [
+          h('p', { class: `cm-summary ${b.tone}` }, b.text),
+          ...hurry,
+          arrivals,
+          h(
+            'div',
+            { class: 'cm-rows' },
+            h('div', { class: `cm-row bus${plan.pick === 'bus' ? ' best' : ''}` }, h('span', null, '6211 → 노들역 → 9호선'), h('b', null, plan.bus ? `집 ${hhmm(plan.bus.homeAt)}` : '모름')),
+            h('div', { class: `cm-row subway${plan.pick === 'subway' ? ' best' : ''}` }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(plan.subway.homeAt)}`))
+          ),
+          h('p', { class: `cm-verdict ${plan.pick}` }, verdict),
+        ],
+        h(
+          'p',
+          { class: 'cm-foot' },
+          h('span', { class: stale ? 'cm-stale' : '' }, stale ?? `${hhmm(new Date(now.getTime() - ageSec * 1000))} 서울시 정보 기준`),
+          // 18:00 뒤에는 자동으로 받지 않으니 다시 받는 버튼을 둔다. 오래된 정보일 때도 다시 받게
+          modeAt(now) === 'manual' || stale ? h('button', { type: 'button', class: 'cm-check', onclick: () => void load(true) }, '다시 확인') : null
+        )
       )
     );
   }
@@ -170,7 +165,7 @@ export function commuteBadge() {
     // 처음이면 같은 크기 회색 타일로 자리만 잡는다. 이미 결과가 있으면 그대로 둔 채 받는다(30초마다 깜빡이지 않게)
     if (!lastData) {
       paintTile('loading', { label: '귀가편 불러오는 중' });
-      drop.replaceChildren(skeleton(3), busBand.el, strip.el);
+      drop.replaceChildren(...columns([skeleton(3)]));
     }
     try {
       lastData = await fetchBus();
@@ -182,10 +177,10 @@ export function commuteBadge() {
       // 6211 정보가 없으면 지하철 추천이라 9호선 띠는 동작역 기준. 두 정보는 따로 실패한다
       strip.setPick('subway');
       drop.replaceChildren(
-        failure(`6211 도착 정보를 받지 못했어요 (${e.message})`, () => void load(true)),
-        h('div', { class: 'cm-rows' }, h('div', { class: 'cm-row subway best' }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(sub)}`))),
-        busBand.el,
-        strip.el
+        ...columns([
+          failure(`6211 도착 정보를 받지 못했어요 (${e.message})`, () => void load(true)),
+          h('div', { class: 'cm-rows' }, h('div', { class: 'cm-row subway best' }, h('span', null, '이촌역 → 4호선 → 9호선'), h('b', null, `집 ${hhmm(sub)}`))),
+        ])
       );
     } finally {
       loading = false;

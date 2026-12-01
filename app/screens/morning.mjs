@@ -35,19 +35,8 @@ export function morningBadge() {
     if (v) strip.start();
     else strip.stop();
   };
-  // 귀가편 타일과 같은 열고 닫기(마우스는 올리면 열리고 0.2초 뒤 닫힘, 손가락과 키보드는 누르면 열고 닫기)
-  const hover = typeof matchMedia === 'function' && matchMedia('(hover: hover)').matches;
-  let closeTimer = null;
-  if (hover) {
-    wrap.addEventListener('mouseenter', () => {
-      clearTimeout(closeTimer);
-      setOpen(true);
-    });
-    wrap.addEventListener('mouseleave', () => {
-      closeTimer = setTimeout(() => setOpen(false), 200);
-    });
-  }
-  tile.addEventListener('click', (e) => setOpen(hover && e.detail > 0 ? true : !open));
+  // 귀가편 타일과 같은 열고 닫기: PC, 폰, 키보드 모두 누르면 열고 다시 누르면 닫는다(12-01 사용자 결정, 마우스 올리기는 뺐다)
+  tile.addEventListener('click', () => setOpen(!open));
   const onDocClick = (e) => {
     if (open && !wrap.contains(e.target)) setOpen(false);
   };
