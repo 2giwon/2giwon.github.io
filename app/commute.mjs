@@ -100,6 +100,16 @@ export function busList(stop, ageSec = 0) {
   });
 }
 
+/**
+ * "다시 확인" 버튼 모양(12-02 사용자 신고: 눌러도 반응이 없어 보임). phase: idle, loading, done.
+ * 받는 동안은 다시 누르지 못하고, 받은 뒤 RECHECK_NOTE_MS 동안 "방금 받았어요"를 보인다
+ */
+export function recheckView(phase) {
+  if (phase === 'loading') return { text: '받는 중', disabled: true, note: null };
+  return { text: '다시 확인', disabled: false, note: phase === 'done' ? '방금 받았어요' : null };
+}
+export const RECHECK_NOTE_MS = 3000;
+
 /** 받은 지 1분 30초가 넘으면 오래된 정보라고 알린다 */
 export const staleText = (ageSec) => (ageSec >= 90 ? `${Math.round(ageSec / 60)}분 전 정보` : null);
 

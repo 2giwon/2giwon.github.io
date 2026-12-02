@@ -750,6 +750,9 @@ button.primary {
 .cm-row.subway.best { background: var(--subway); color: #fff; }
 .cm-verdict { margin: 10px 0 0; font-weight: 800; font-size: 14px; }
 .cm-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.cm-check-wrap { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.cm-check-note { color: var(--ok-ink); font-weight: 700; }
+.cm-check:disabled { opacity: 0.6; cursor: default; }
 .cm-check { margin-left: auto; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
 @media (max-width: 759px) {
   /* 폰: 버스 그림, 서울 지금, 퇴근까지를 한 묶음으로 두고, 제목 옆에 자리가 없으면 묶음째 다음 줄 오른쪽으로 내린다.

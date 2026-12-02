@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { commuteMode, busSeconds, catchableBus, homePlan, badgeText, dataAgeSec, busList, staleText, ROUTE } from '../app/commute.mjs';
+import { commuteMode, busSeconds, catchableBus, homePlan, badgeText, dataAgeSec, busList, staleText, ROUTE, recheckView, RECHECK_NOTE_MS } from '../app/commute.mjs';
 
 // 2026-11-26 은 목요일
 const at = (h, m, day = 26) => new Date(2026, 10, day, h, m, 0);
@@ -124,4 +124,12 @@ test('B6. 시계 옆 추천 알약: 추천 경로, 도착까지 남은 시간, �
   const soon = { ...fast, waitSec: 40 };
   assert.equal(badgeText(homePlan(now, soon), soon).text.startsWith('6211 1분 안에 도착'), true);
   assert.deepEqual(badgeText(homePlan(now, null), null), { tone: 'subway', text: '지하철 → 집 18:06', hurry: false });
+});
+
+// 12-02 사용자 신고: "다시 확인"을 눌러도 반응이 없어 보인다. 받는 동안과 받은 뒤를 보여 준다
+test('B7. 다시 확인 버튼: 받는 중에는 못 누르고, 받은 뒤 잠깐 "방금 받았어요"', () => {
+  assert.deepEqual(recheckView('idle'), { text: '다시 확인', disabled: false, note: null });
+  assert.deepEqual(recheckView('loading'), { text: '받는 중', disabled: true, note: null });
+  assert.deepEqual(recheckView('done'), { text: '다시 확인', disabled: false, note: '방금 받았어요' });
+  assert.equal(RECHECK_NOTE_MS, 3000);
 });

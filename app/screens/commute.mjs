@@ -9,7 +9,7 @@
 
 import { h, skeleton, failure } from '../dom.mjs';
 import { vehicleSvg } from '../icons.mjs';
-import { BUS_API, commuteMode, catchableBus, homePlan, badgeText, waitText, dataAgeSec, busList, staleText, ROUTE } from '../commute.mjs';
+import { BUS_API, commuteMode, catchableBus, homePlan, badgeText, waitText, dataAgeSec, busList, staleText, ROUTE, recheckView, RECHECK_NOTE_MS } from '../commute.mjs';
 import { subwayStrip, busStrip, line4Strip } from './transit-strip.mjs';
 import { line4Visible } from '../subway.mjs';
 
@@ -45,6 +45,8 @@ export function commuteBadge() {
   let lastMode = null;
   let open = false;
   let lastData = null; // 마지막으로 받은 정보. 10초마다 이것으로 남은 시간을 다시 계산한다
+  let recheck = 'idle'; // "다시 확인" 버튼 단계: idle, loading, done (12-02)
+  let recheckTimer = null;
   // 9호선 노선 띠(11-30). 드롭다운이 열려 있는 동안만 받는다. 드롭다운을 다시 그려도 같은 띠를 옮겨 붙여 움직임이 끊기지 않는다
   const strip = subwayStrip();
   // 6211 노선 띠(11-30)도 같은 방식. 9호선 띠 위에 둔다
@@ -168,10 +170,41 @@ export function commuteBadge() {
           { class: 'cm-foot' },
           h('span', { class: stale ? 'cm-stale' : '' }, stale ?? `${hhmm(new Date(now.getTime() - ageSec * 1000))} 서울시 정보 기준`),
           // 18:00 뒤에는 자동으로 받지 않으니 다시 받는 버튼을 둔다. 오래된 정보일 때도 다시 받게
-          modeAt(now) === 'manual' || stale ? h('button', { type: 'button', class: 'cm-check', onclick: () => void load(true) }, '다시 확인') : null
+          // 자동 모드에서 다시 받아 정보가 새것이 되어도 "방금 받았어요"는 잠깐 보인다(리뷰 P2 12-02)
+          modeAt(now) === 'manual' || stale || recheck !== 'idle' ? checkButton() : null
         )
       )
     );
+  }
+
+  /** "다시 확인" 버튼과 "방금 받았어요" 글. 받는 동안은 다시 누르지 못한다 */
+  function checkButton() {
+    const v = recheckView(recheck);
+    const note = v.note ? h('span', { class: 'cm-check-note', role: 'status' }, v.note) : null;
+    const btn = h('button', { type: 'button', class: 'cm-check', onclick: () => void recheckNow(btn) }, v.text);
+    btn.disabled = v.disabled;
+    return h('span', { class: 'cm-check-wrap' }, note, btn);
+  }
+
+  async function recheckNow(btn) {
+    clearTimeout(recheckTimer);
+    recheck = 'loading';
+    const v = recheckView(recheck);
+    btn.textContent = v.text;
+    btn.disabled = v.disabled;
+    // 30초 자동 받기가 이미 돌고 있으면 새로 받지 않고 그 결과를 기다린다(리뷰 P2 12-02)
+    if (loading) {
+      while (loading) await new Promise((r) => setTimeout(r, 200));
+    } else {
+      await load(true);
+    }
+    // 받기에 성공했으면 잠깐 "방금 받았어요". 실패면 load 가 실패 문구를 이미 그렸다
+    recheck = lastData ? 'done' : 'idle';
+    if (lastData) render(lastData, new Date());
+    recheckTimer = setTimeout(() => {
+      recheck = 'idle';
+      if (lastData && !loading && !wrap.hidden) render(lastData, new Date());
+    }, RECHECK_NOTE_MS);
   }
 
   async function load(openAfter = false) {
@@ -240,6 +273,7 @@ export function commuteBadge() {
     if (!attached || wrap.isConnected) return false;
     clearInterval(loop);
     clearInterval(repaint);
+    clearTimeout(recheckTimer);
     strip.stop();
     busBand.stop();
     line4.stop();
