@@ -77,7 +77,8 @@ test('L6. 12-02 08:30 실제 응답: 같은 열차가 여러 줄이면 상태가
   assert.ok(line4Trains(turned).some((t) => t.no === '4033'));
 });
 
-test('L5. 귀가편 추천이 지하철이면 4호선 띠가 보이고, 6211 이면 숨긴다', () => {
+// 12-02 오후 사용자 결정 변경: 추천과 상관없이 늘 보인다(처음엔 지하철 추천일 때만)
+test('L5. 4호선 띠는 귀가편 추천이 지하철이든 6211 이든 늘 보인다', () => {
   assert.equal(line4Visible('subway'), true);
-  assert.equal(line4Visible('bus'), false);
+  assert.equal(line4Visible('bus'), true);
 });

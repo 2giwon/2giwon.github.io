@@ -134,8 +134,8 @@ export const LINE4_NAMES = {
 };
 export const line4Trains = (rows) => directionTrains(rows, LINE4.updn, LINE4.dir, null);
 export const line4State = (result) => lineState(result, line4Trains, LINE4.window, LINE4.dir, '4호선', false);
-/** 4호선 띠는 귀가편 추천이 지하철(이촌역 → 4호선 → 9호선)일 때만 보이고 받는다(12-02 사용자 결정) */
-export const line4Visible = (pick) => pick === 'subway';
+/** 4호선 띠는 귀가편 추천과 상관없이 늘 보인다(12-02 오후 사용자 결정 변경, 처음엔 지하철 추천일 때만). 받기는 드롭다운이 열렸을 때만 */
+export const line4Visible = () => true;
 
 /** 받은 지 30초가 넘으면 지연, 2분이 넘으면 중단(열차 반투명) */
 export function freshness(ageSec) {
