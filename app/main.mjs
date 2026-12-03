@@ -22,12 +22,13 @@ function modules() {
     import('./screens/video.mjs'),
     import('./screens/themes.mjs'),
     import('./screens/samples.mjs'),
+    import('./screens/pull.mjs'),
   ]);
 }
 
 async function render(force = false) {
   const seq = ++renderSeq;
-  const [dom, storeMod, tokenMod, dashMod, docMod, folderMod, cacheMod, mediaMod, videoMod, themesMod, samplesMod] = await modules();
+  const [dom, storeMod, tokenMod, dashMod, docMod, folderMod, cacheMod, mediaMod, videoMod, themesMod, samplesMod, pullMod] = await modules();
   if (seq !== renderSeq) return;
   const { h, failure, errorText } = dom;
   const root = document.getElementById('app');
@@ -91,6 +92,8 @@ async function render(force = false) {
         iconButton(h, { icon: 'folder', label: '폴더', href: '#/folders' }),
         // 디자인 샘플(11-26). 새 디자인을 정한 뒤에도 남겨 둔다(사용자 지시 11-26)
         iconButton(h, { icon: 'palette', label: '디자인 샘플', href: '#/samples' }),
+        // 저장소 최신화(12-03). Mac 의 pull 도우미에게 git pull 을 맡긴다
+        iconButton(h, { icon: 'git-pull', label: '저장소 최신화', href: '#/pull' }),
         iconButton(h, { icon: 'refresh', label: '새로 고침', onclick: () => void go(true) }),
         themeButton(h),
         clearBtn,
@@ -143,6 +146,7 @@ async function render(force = false) {
   else if (route.name === 'video') content.replaceChildren(videoMod.videoScreen(store, catalog));
   else if (route.name === 'themes') content.replaceChildren(themesMod.themesScreen(store));
   else if (route.name === 'samples') content.replaceChildren(samplesMod.samplesScreen(store, route.sample));
+  else if (route.name === 'pull') content.replaceChildren(pullMod.pullScreen());
   else content.replaceChildren(dashMod.dashboardScreen(store, catalog));
   window.scrollTo(0, 0);
 }

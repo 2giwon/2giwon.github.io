@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  저장소 최신화 도우미(12-03) launchd 설정 견본. 계속 켜 두는 서버가 아니다.
+  launchd 가 127.0.0.1:5310 을 지켜보다가 연결이 오면 pull-agent.mjs 를 켜고, 응답이 끝나면 프로그램이 꺼진다.
+  __NODE__ 는 node 경로(`which node`), __REPO__ 는 이 저장소 경로로 바꿔 ~/Library/LaunchAgents/ 에 넣는다. 방법은 README
+-->
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.2giwon.worknote-pull</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>__NODE__</string>
+    <string>__REPO__/tools/pull-agent.mjs</string>
+  </array>
+  <!-- 연결 하나마다 프로그램을 새로 켜고, 그 연결을 표준 입력과 표준 출력으로 넘긴다 -->
+  <key>inetdCompatibility</key>
+  <dict>
+    <key>Wait</key>
+    <false/>
+  </dict>
+  <key>Sockets</key>
+  <dict>
+    <key>Listeners</key>
+    <dict>
+      <!-- 이 Mac 안에서만 닿는 주소. 다른 기기에서는 부를 수 없다 -->
+      <key>SockNodeName</key>
+      <string>127.0.0.1</string>
+      <key>SockServiceName</key>
+      <string>5310</string>
+      <key>SockType</key>
+      <string>stream</string>
+    </dict>
+  </dict>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>PATH</key>
+    <string>/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin</string>
+  </dict>
+</dict>
+</plist>

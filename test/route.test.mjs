@@ -2,6 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseRoute } from '../app/route.mjs';
 
+test('W3. 저장소 최신화 화면 주소(12-03)', () => {
+  assert.deepEqual(parseRoute('#/pull'), { name: 'pull' });
+});
+
 test('빈 주소와 #/ 는 상태판', () => {
   assert.deepEqual(parseRoute(''), { name: 'dashboard' });
   assert.deepEqual(parseRoute('#/'), { name: 'dashboard' });

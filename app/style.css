@@ -1019,3 +1019,21 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .sess-kind.kind-review { color: var(--k-review); } .sess-kind.kind-done { color: var(--k-done); }
 .sess-age, .sess-hint { margin: 8px 0 0; font-size: 11.5px; color: var(--board-muted); }
 .sess.stale .sess-list { opacity: .55; }
+
+/* 저장소 최신화 (12-03). 목록 한 줄이 저장소 하나. 상태 글자색으로 받음, 최신, 실패를 나누고 로그 칸은 높이를 정해 두고 안에서 스크롤 */
+.pull-page > h1 { display: inline-block; margin: 18px 0 10px; padding: 4px 12px; background: var(--board); color: var(--flap); border-radius: 4px; font-size: 20px; }
+.pull-page > h2 { font-size: 14px; color: var(--muted); margin: 18px 0 6px; }
+.pull-list { min-height: 96px; }
+.pull-repos { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.pull-repo { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; }
+.pull-name { font-weight: 700; word-break: break-all; }
+.pull-status { font-size: 13px; font-weight: 700; color: var(--muted); }
+.pull-path, .pull-msg { grid-column: 1 / -1; font-size: 12px; color: var(--muted); word-break: break-all; }
+.pull-repo.is-running .pull-status { color: var(--brand); }
+.pull-repo.is-updated .pull-status, .pull-repo.is-current .pull-status { color: var(--ok-ink); }
+.pull-repo.is-failed { border-color: var(--risk); }
+.pull-repo.is-failed .pull-status, .pull-repo.is-failed .pull-msg { color: var(--risk-ink); }
+.pull-repo.is-unknown .pull-status { color: var(--risk); }
+.pull-actions { margin: 12px 0 0; }
+.pull-actions button.primary:disabled { opacity: .6; cursor: default; }
+.pull-log { height: 220px; overflow: auto; margin: 0; padding: 10px 12px; background: var(--board); color: var(--board-ink); border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
