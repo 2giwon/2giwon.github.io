@@ -6,7 +6,8 @@ export const PULL_AGENT = 'http://127.0.0.1:5310';
 export const PULL_HEADER = { 'X-Worknote': '1' };
 export const LIST_TIMEOUT_MS = 4000;
 
-const LABEL = { idle: '대기', running: '받는 중', updated: '받음', current: '이미 최신', failed: '실패', unknown: '확인 못 함' };
+// fetched: 원격에 따라갈 브랜치가 없어 fetch 만 한 저장소(12-03)
+const LABEL = { idle: '대기', running: '받는 중', updated: '받음', current: '이미 최신', fetched: 'fetch만 함', failed: '실패', unknown: '확인 못 함' };
 export const statusLabel = (status) => LABEL[status] ?? status;
 
 export function initialState(repos) {

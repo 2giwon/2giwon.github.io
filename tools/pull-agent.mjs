@@ -11,7 +11,7 @@ import { readFileSync, existsSync, openSync, closeSync, writeSync, statSync, unl
 import { readdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { parseRequest, decide, parseConfig, pullResult, responseHead, PULL_TIMEOUT_MS } from './pull-agent-lib.mjs';
+import { parseRequest, decide, parseConfig, pullResult, fetchResult, responseHead, PULL_TIMEOUT_MS } from './pull-agent-lib.mjs';
 
 const HOME = homedir();
 const CONFIG = process.env.WORKNOTE_PULL_CONFIG || join(HOME, '.config/worknote-pull/repos.json');
@@ -104,13 +104,29 @@ async function pullOne(repo) {
   const folder = await checkFolder(repo.path);
   if (folder !== 'ok') return pullResult({ [folder]: true });
   if (!existsSync(join(repo.path, '.git'))) return pullResult({ missing: true });
-  return runGit(repo);
+  // 원격에 따라갈 브랜치(upstream)가 없으면 git pull 은 받을 곳을 몰라 실패한다(12-03 MOBILE 로컬 기능 브랜치).
+  // 그때는 fetch 만 해서 원격 최신 커밋(origin/dev 같은)만 받아 두고, 작업 중인 브랜치와 파일은 건드리지 않는다.
+  // 판단은 브랜치 설정(branch.<이름>.merge)으로 한다. @{u} 로 판단하면 설정은 있는데 원격 브랜치 정보를 아직 안 받은
+  // 경우까지 fetch 만 하게 된다(codex P2 12-03). 브랜치가 아닌 상태(detached HEAD)도 fetch 만
+  const head = await runGit(repo, ['symbolic-ref', '--short', '-q', 'HEAD'], { log: false });
+  if (head.spawnError) return head.spawnError;
+  const branch = head.code === 0 ? head.stdout.trim() : '';
+  const merge = branch ? await runGit(repo, ['config', '--get', `branch.${branch}.merge`], { log: false }) : null;
+  if (!branch || merge.code !== 0) {
+    const fetched = await runGit(repo, ['fetch']);
+    return fetched.spawnError ?? fetchResult({ ...fetched, branch: branch || 'HEAD' });
+  }
+  const pulled = await runGit(repo, ['pull', '--ff-only']);
+  return pulled.spawnError ?? pullResult(pulled);
 }
 
-/** 저장소 하나를 git pull 하면서 출력 줄을 바로바로 보낸다 */
-function runGit(repo) {
+/**
+ * 저장소에서 git 명령 하나를 실행한다. log 가 참이면 출력 줄을 바로바로 보낸다.
+ * @returns {Promise<{code:number|null, stdout:string, stderr:string, timedOut:boolean, spawnError?:{status:string,message:string}}>}
+ */
+function runGit(repo, args, { log = true } = {}) {
   return new Promise((resolve) => {
-    const child = spawn('git', ['-C', repo.path, 'pull', '--ff-only'], {
+    const child = spawn('git', ['-C', repo.path, ...args], {
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', LC_ALL: 'C' }, // 비밀번호 창을 띄우지 않고, 결과 문구는 영어로 고정
       stdio: ['ignore', 'pipe', 'pipe'],
     });
@@ -126,18 +142,18 @@ function runGit(repo) {
       buf[key] += s;
       const parts = (rest + s).split(/\r|\n/);
       rest = parts.pop();
-      for (const line of parts) if (line.trim()) void sendLine({ type: 'log', name: repo.name, line });
+      if (log) for (const line of parts) if (line.trim()) void sendLine({ type: 'log', name: repo.name, line });
     };
     child.stdout.on('data', onData('stdout'));
     child.stderr.on('data', onData('stderr'));
+    let spawnError = null;
     child.on('error', (e) => {
-      clearTimeout(timer);
-      resolve({ status: 'failed', message: `git 을 실행하지 못했어요 (${e.message})` });
+      spawnError = { status: 'failed', message: `git 을 실행하지 못했어요 (${e.message})` };
     });
     child.on('close', (code) => {
       clearTimeout(timer);
-      if (rest.trim()) void sendLine({ type: 'log', name: repo.name, line: rest });
-      resolve(pullResult({ code, stdout: buf.stdout, stderr: buf.stderr, timedOut }));
+      if (log && rest.trim()) void sendLine({ type: 'log', name: repo.name, line: rest });
+      resolve({ code, stdout: buf.stdout, stderr: buf.stderr, timedOut, ...(spawnError ? { spawnError } : {}) });
     });
   });
 }

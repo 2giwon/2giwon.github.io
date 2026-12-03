@@ -6,7 +6,7 @@ import { mkdtempSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseRequest, decide, parseConfig, pullResult } from '../tools/pull-agent-lib.mjs';
+import { parseRequest, decide, parseConfig, pullResult, fetchResult } from '../tools/pull-agent-lib.mjs';
 
 const ORIGIN = 'https://2giwon.github.io';
 const req = (method, path, headers = {}) => ({ method, path, headers });
@@ -80,6 +80,21 @@ test('P5. git 결과를 받음, 이미 최신, 실패로 나누고 실패는 오
   assert.deepEqual(pullResult({ code: 0, stdout: '', stderr: '', missing: true }), { status: 'failed', message: '폴더가 없거나 git 저장소가 아니에요' });
 });
 
+test('P8. 따라갈 원격 브랜치가 없으면 fetch 만 하고 "fetch만 함", fetch 가 실패하면 실패(12-03 MOBILE 로컬 브랜치)', () => {
+  assert.deepEqual(fetchResult({ code: 0, branch: 'feature/#1108-withdraw-new-ui' }), {
+    status: 'fetched',
+    message: '원격에 따라갈 브랜치가 없어서 fetch만 했어요 (feature/#1108-withdraw-new-ui)',
+  });
+  assert.deepEqual(fetchResult({ code: 0, branch: 'HEAD' }), {
+    status: 'fetched',
+    message: '브랜치가 아닌 상태(detached HEAD)라서 fetch만 했어요',
+  });
+  const fail = fetchResult({ code: 128, branch: 'x', stderr: 'fatal: Could not read from remote repository.\n' });
+  assert.equal(fail.status, 'failed');
+  assert.match(fail.message, /Could not read/);
+  assert.equal(fetchResult({ timedOut: true, branch: 'x' }).status, 'failed');
+});
+
 test('P7. macOS 가 폴더 접근을 막으면(launchd 로 켠 프로그램의 ~/Documents) 60초 기다리지 않고 바로 이유를 알린다', () => {
   const denied = pullResult({ denied: true });
   assert.equal(denied.status, 'failed');
@@ -107,15 +122,20 @@ function fixture() {
   const behind = join(dir, 'behind');
   const dirty = join(dir, 'dirty');
   const fresh = join(dir, 'fresh');
-  for (const p of [behind, dirty]) execFileSync('git', ['clone', '-q', origin, p], { stdio: 'pipe' });
+  const local = join(dir, 'local');
+  const unfetched = join(dir, 'unfetched');
+  for (const p of [behind, dirty, local, unfetched]) execFileSync('git', ['clone', '-q', origin, p], { stdio: 'pipe' });
+  git(local, 'checkout', '-qb', 'feature/only-here'); // 원격에 없는 로컬 브랜치(따라갈 브랜치 없음)
+  // 따라갈 브랜치 설정은 있는데 원격 브랜치 정보를 아직 받지 않은 상태. pull 하면 받아진다(codex P2 12-03)
+  git(unfetched, 'update-ref', '-d', 'refs/remotes/origin/main');
   writeFileSync(join(seed, 'a.txt'), 'two\n');
   git(seed, 'commit', '-qam', 'two');
   git(seed, 'push', '-q', 'origin', 'HEAD:main');
   execFileSync('git', ['clone', '-q', origin, fresh], { stdio: 'pipe' });
   writeFileSync(join(dirty, 'a.txt'), 'local edit\n'); // 들어올 커밋과 같은 파일을 고쳐 둔다 → pull 거절
   const config = join(dir, 'repos.json');
-  writeFileSync(config, JSON.stringify({ repos: [behind, dirty, fresh, join(dir, 'nothing')] }));
-  return { dir, config, behind };
+  writeFileSync(config, JSON.stringify({ repos: [behind, dirty, fresh, local, unfetched, join(dir, 'nothing')] }));
+  return { dir, config, behind, local, seed };
 }
 
 function runAgent(request, env, { closeOutput = false } = {}) {
@@ -137,7 +157,7 @@ function runAgent(request, env, { closeOutput = false } = {}) {
 const bodyOf = (raw) => raw.slice(raw.indexOf('\r\n\r\n') + 4);
 
 test('P6. 실제 저장소: 받을 커밋은 받고, 로컬 변경과 부딪히면 실패, 최신이면 그대로, 없는 폴더는 실패', async () => {
-  const { dir, config, behind } = fixture();
+  const { dir, config, behind, local, seed } = fixture();
   try {
     const env = { WORKNOTE_PULL_CONFIG: config, WORKNOTE_PULL_LOCK: join(dir, 'lock') };
     const raw = await runAgent(`POST /pull HTTP/1.1\r\nOrigin: ${ORIGIN}\r\nX-Worknote: 1\r\n\r\n`, env);
@@ -149,15 +169,22 @@ test('P6. 실제 저장소: 받을 커밋은 받고, 로컬 변경과 부딪히�
       ['behind', 'updated'],
       ['dirty', 'failed'],
       ['fresh', 'current'],
+      ['local', 'fetched'],
+      ['unfetched', 'updated'],
       ['nothing', 'failed'],
     ]);
     assert.ok(events.some((e) => e.type === 'log' && e.name === 'dirty' && /local changes/.test(e.line)));
     assert.equal(events.at(-1).type, 'done');
     assert.equal(git(behind, 'show', 'HEAD:a.txt'), 'two\n');
+    // 로컬 브랜치는 그대로 두고 원격 최신 커밋(origin/main)만 받아 둔다. git pull 도움말은 로그에 남지 않는다
+    assert.equal(git(local, 'rev-parse', 'origin/main'), git(seed, 'rev-parse', 'HEAD'));
+    assert.equal(git(local, 'show', 'HEAD:a.txt'), 'one\n');
+    assert.equal(git(local, 'branch', '--show-current').trim(), 'feature/only-here');
+    assert.ok(!events.some((e) => e.type === 'log' && e.name === 'local' && /tracking information/.test(e.line)));
 
     // 목록 요청은 설정 파일의 저장소를 돌려준다
     const list = await runAgent(`GET /repos HTTP/1.1\r\nOrigin: ${ORIGIN}\r\nX-Worknote: 1\r\n\r\n`, env);
-    assert.deepEqual(JSON.parse(bodyOf(list)).repos.map((r) => r.name), ['behind', 'dirty', 'fresh', 'nothing']);
+    assert.deepEqual(JSON.parse(bodyOf(list)).repos.map((r) => r.name), ['behind', 'dirty', 'fresh', 'local', 'unfetched', 'nothing']);
 
     // 다른 주소에서 온 요청은 git 을 돌리지 않는다
     const evil = await runAgent(`POST /pull HTTP/1.1\r\nOrigin: https://evil.example\r\nX-Worknote: 1\r\n\r\n`, env);

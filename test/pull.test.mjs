@@ -68,6 +68,7 @@ test('W4. 상태 글자와, 받은 조각을 줄 단위로 자르기(마지막 �
   assert.equal(statusLabel('current'), '이미 최신');
   assert.equal(statusLabel('failed'), '실패');
   assert.equal(statusLabel('unknown'), '확인 못 함');
+  assert.equal(statusLabel('fetched'), 'fetch만 함');
   assert.deepEqual(splitLines('{"a":1}\n{"b"'), { lines: ['{"a":1}'], rest: '{"b"' });
   assert.deepEqual(splitLines('\n\n'), { lines: [], rest: '' });
 });

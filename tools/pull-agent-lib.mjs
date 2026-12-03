@@ -102,6 +102,19 @@ export function pullResult({ code, stdout = '', stderr = '', timedOut = false, m
   return { status: 'updated', message: out.find((l) => /changed|\|/.test(l)) ?? out.at(-1) ?? '받음' };
 }
 
+/** 따라갈 원격 브랜치가 없어 fetch 만 했을 때의 결과(12-03). branch 가 'HEAD' 면 브랜치가 아닌 상태(detached) */
+export function fetchResult({ code, stderr = '', timedOut = false, branch = '' }) {
+  if (timedOut || code !== 0) {
+    const r = pullResult({ code, stderr, timedOut });
+    return { status: 'failed', message: r.message };
+  }
+  const message =
+    branch && branch !== 'HEAD'
+      ? `원격에 따라갈 브랜치가 없어서 fetch만 했어요 (${branch})`
+      : '브랜치가 아닌 상태(detached HEAD)라서 fetch만 했어요';
+  return { status: 'fetched', message };
+}
+
 const REASON = { 200: 'OK', 204: 'No Content', 403: 'Forbidden', 404: 'Not Found', 409: 'Conflict', 500: 'Internal Server Error' };
 
 /** 응답 머리. 본문 길이를 미리 모르므로 연결을 닫아 끝을 알린다 */

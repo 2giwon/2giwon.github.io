@@ -1030,7 +1030,7 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .pull-status { font-size: 13px; font-weight: 700; color: var(--muted); }
 .pull-path, .pull-msg { grid-column: 1 / -1; font-size: 12px; color: var(--muted); word-break: break-all; }
 .pull-repo.is-running .pull-status { color: var(--brand); }
-.pull-repo.is-updated .pull-status, .pull-repo.is-current .pull-status { color: var(--ok-ink); }
+.pull-repo.is-updated .pull-status, .pull-repo.is-current .pull-status, .pull-repo.is-fetched .pull-status { color: var(--ok-ink); }
 .pull-repo.is-failed { border-color: var(--risk); }
 .pull-repo.is-failed .pull-status, .pull-repo.is-failed .pull-msg { color: var(--risk-ink); }
 .pull-repo.is-unknown .pull-status { color: var(--risk); }
