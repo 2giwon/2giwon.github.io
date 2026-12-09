@@ -43,6 +43,14 @@ export function towerNowText({ todayTitle, card, lastDate }) {
 const ARRIVED_DAYS = 7;
 
 export const PASS_LABEL = { boarding: '탑승 중', delayed: '지연', waiting: '대기' };
+
+/**
+ * 탑승권 앞면 오른쪽 버튼(12-09 사용자 요청). 탑승 전이면 탑승 시작, 탑승 중이면 탑승 완료.
+ * 탑승 중 판단은 boardingPasses 와 같이 boarding 이 true 일 때만이다
+ */
+export function frontAction(task) {
+  return task.boarding === true ? 'complete' : 'board';
+}
 export const TOWER_LABEL = { cancelled: '결항', boarding: '탑승 중', delayed: '지연', arrived: '도착', waiting: '대기', checking: '확인 중' };
 
 /**

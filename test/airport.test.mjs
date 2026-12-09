@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { flightPrefix, boardingPasses, matchProject, towerStatus, towerLabel, TOWER_LABEL, PASS_LABEL, flapFrames, towerNowText, FLAP_ALPHA, stackOrder, stepFront, swipeIntent, SWIPE_PX } from '../app/airport.mjs';
+import { flightPrefix, boardingPasses, matchProject, towerStatus, towerLabel, TOWER_LABEL, PASS_LABEL, flapFrames, towerNowText, FLAP_ALPHA, stackOrder, stepFront, swipeIntent, SWIPE_PX, frontAction } from '../app/airport.mjs';
 import { restoreTask } from '../app/todo.mjs';
 
 const task = (id, over = {}) => ({ id, title: `할 일 ${id}`, stage: 'normal', doOn: '2026-11-26', status: 'todo', project: '', ...over });
@@ -174,4 +174,11 @@ test('S3. 손동작: 옆으로 밀면 넘기기, 아래쪽을 잡고 위로 올�
   assert.equal(swipeIntent({ dx: 0, dy: far, lower: true }), null, '아래로 내리기는 아무것도 아님(나중에는 버튼으로만)');
   assert.equal(swipeIntent({ dx: -far, dy: -(far - 5), lower: true }), 'next', '대각선은 더 많이 움직인 쪽');
   assert.equal(swipeIntent({ dx: -40, dy: -far, lower: true }), 'done');
+});
+
+test('S4. 탑승권 앞면 버튼: 탑승 전이면 탑승 시작, 탑승 중이면 탑승 완료(12-09)', () => {
+  assert.equal(frontAction(task(1)), 'board', '탑승 칸이 없으면 탑승 시작');
+  assert.equal(frontAction(task(2, { boarding: true })), 'complete', '탑승 중이면 탑승 완료');
+  assert.equal(frontAction(task(3, { boarding: false })), 'board', 'false 도 탑승 전');
+  assert.equal(frontAction(task(4, { boarding: 'true' })), 'board', 'true 값만 탑승 중으로 친다(boardingPasses 와 같은 규칙)');
 });

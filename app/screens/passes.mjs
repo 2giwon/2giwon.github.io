@@ -7,7 +7,7 @@
 import { h, skeleton, failure, empty, errorText } from '../dom.mjs';
 import { today } from '../store.mjs';
 import { todayView, addTask, completeTask, moveToToday, moveToLater, setStage, setBoarding, needsTicket, restoreTask, STAGES, STAGE_LABEL } from '../todo.mjs';
-import { boardingPasses, PASS_LABEL, flapFrames, stackOrder, stepFront, swipeIntent } from '../airport.mjs';
+import { boardingPasses, PASS_LABEL, flapFrames, stackOrder, stepFront, swipeIntent, frontAction } from '../airport.mjs';
 import { LAB } from '../catalog.mjs';
 import { nowWorldClock, offWorkClock } from '../clock.mjs';
 import { LIVE_MS, canRefresh, tasksChanged } from '../live.mjs';
@@ -402,7 +402,10 @@ export function passesSection(store, projects, onChange = () => {}) {
         // 뒷면 버튼: 키보드로도 단계와 Redmine 에 닿게(codex P2 11-26). 탑승권을 눌러 뒤집는 것과 같다
         h('button', { type: 'button', class: 'bp-btn bp-flip', 'aria-label': `${t.title} 뒷면 보기`, onclick: () => ((flipped = t.id), draw()) }, '뒷면'),
         h('button', { type: 'button', class: 'bp-btn', onclick: () => later(t) }, '나중에'),
-        h('button', { type: 'button', class: 'bp-btn go', onclick: () => complete(t) }, '탑승 완료')
+        // 탑승 전이면 탑승 시작, 탑승 중이면 탑승 완료(12-09 사용자 요청). 바코드를 밀어 올리면 탑승 전이어도 완료된다
+        frontAction(t) === 'complete'
+          ? h('button', { type: 'button', class: 'bp-btn go', onclick: () => complete(t) }, '탑승 완료')
+          : h('button', { type: 'button', class: 'bp-btn go', onclick: () => void save((d) => setBoarding(d, t.id, true), `할 일 탑승: ${t.title}`) }, '탑승 시작')
       )
     );
     const isBack = flipped === t.id;
