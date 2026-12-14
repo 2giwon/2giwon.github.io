@@ -16,6 +16,7 @@ import {
   formatAmount,
   amountMax,
   runwaySeries,
+  journeyRatio,
 } from '../move.mjs';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -34,6 +35,17 @@ function flap(text, cls = '') {
 
 // ─── 머리: 안내판 ──────────────────────────────────────────────────────────────
 
+function journeyPath(ratio) {
+  if (ratio === null) return h('span', { class: 'mv-path', 'aria-hidden': 'true' });
+  const pct = `${(ratio * 100).toFixed(1)}%`;
+  return h(
+    'span',
+    { class: 'mv-path', role: 'img', 'aria-label': `이사 준비 기간 ${Math.round(ratio * 100)}% 지남` },
+    h('span', { class: 'mv-path-done', style: `width:${pct}` }),
+    h('span', { class: 'mv-plane', style: `left:${pct}` })
+  );
+}
+
 /** 화면을 처음 열 때 한 번만 D-day 글자판이 넘어간다(이 화면의 움직임은 이것 하나). 체크로 다시 그릴 때는 넘기지 않는다 */
 function hero(plan, now, spin) {
   const n = dday(plan.moveDate, now);
@@ -50,7 +62,8 @@ function hero(plan, now, spin) {
       'div',
       { class: 'mv-route' },
       h('span', { class: 'mv-port' }, h('small', null, '출발'), plan.from ?? '지금 집'),
-      h('span', { class: 'mv-path', 'aria-hidden': 'true' }, h('span', { class: 'mv-plane' })),
+      // 노란 점은 출발일(journeyFrom)에서 이사 날까지 지난 날짜만큼 간다. 지나온 길은 실선, 남은 길은 점선
+      journeyPath(journeyRatio(plan.journeyFrom, plan.moveDate, now)),
       h('span', { class: 'mv-port to' }, h('small', null, '도착'), plan.to ?? '새 집')
     ),
     h('div', { class: 'mv-count' }, h('span', { role: 'img', 'aria-label': `이사까지 ${ddayLabel(n)}` }, board.el), h('span', { class: 'mv-date' }, longDate(plan.moveDate))),
@@ -65,6 +78,33 @@ function hero(plan, now, spin) {
       : p.total
         ? h('p', { class: 'mv-next done' }, h('span', null, '할 일'), '모두 끝냈어요')
         : null
+  );
+}
+
+/** 숫자가 아직 가정일 때 띄우는 안내(12-14: 집단대출이 아니라 개인 대출로 바뀜). 데이터의 notice 가 있을 때만 */
+function noticeBanner(plan) {
+  const n = plan.notice;
+  if (!n || typeof n.body !== 'string') return null;
+  return h('p', { class: 'mv-notice', role: 'note' }, h('strong', null, typeof n.title === 'string' ? n.title : '확인 필요'), n.body);
+}
+
+/** 대출 한도가 줄 때 1월 19일 현금 표. 칸 수가 맞는 행만 그린다 */
+function scenariosSection(plan) {
+  const s = plan.scenarios;
+  if (!s || !Array.isArray(s.columns) || !Array.isArray(s.rows) || !s.rows.length) return null;
+  const rows = s.rows.filter((r) => Array.isArray(r) && r.length === s.columns.length);
+  const tone = (cell) => (/^[−-]/.test(String(cell)) ? 'out' : /^\+/.test(String(cell)) ? 'in' : '');
+  return h(
+    'section',
+    { class: 'mv-card' },
+    h('h2', null, s.title ?? '경우별 계산'),
+    h(
+      'table',
+      { class: 'mv-table' },
+      h('thead', null, h('tr', null, s.columns.map((c) => h('th', { scope: 'col' }, String(c))))),
+      h('tbody', null, rows.map((r) => h('tr', null, r.map((c, i) => (i === 0 ? h('th', { scope: 'row' }, String(c)) : h('td', { class: `mv-amt ${tone(c)}` }, String(c)))))))
+    ),
+    typeof s.note === 'string' ? h('p', { class: 'mv-hint' }, s.note) : null
   );
 }
 
@@ -359,10 +399,11 @@ export function moveScreen(store) {
         'div',
         { class: 'mv-page' },
         hero(plan, today(), spin),
+        noticeBanner(plan),
         h(
           'div',
           { class: 'mv-grid' },
-          h('div', { class: 'mv-col' }, moneySection(plan), daySection(plan), deferredSection(plan)),
+          h('div', { class: 'mv-col' }, moneySection(plan), scenariosSection(plan), daySection(plan), deferredSection(plan)),
           h('div', { class: 'mv-col' }, checklistSection(store, state, redraw), splitSection(plan), runwaySection(plan))
         ),
         plan.updatedOn ? h('p', { class: 'mv-foot muted' }, `숫자 기준일 ${koDate(plan.updatedOn)}. 은행, 시행사, 법무사 답을 받으면 고쳐요`) : null

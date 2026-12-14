@@ -1056,7 +1056,8 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .mv-port small { font-size: 11px; font-weight: 500; color: var(--board-muted); }
 .mv-port.to { text-align: right; }
 .mv-path { position: relative; height: 18px; margin-bottom: 4px; border-bottom: 1px dashed var(--board-muted); }
-.mv-plane { position: absolute; right: 0; bottom: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--flap); box-shadow: 0 0 0 4px rgba(255, 207, 51, .18); }
+.mv-path-done { position: absolute; left: 0; bottom: -1px; height: 1px; background: var(--flap); }
+.mv-plane { position: absolute; bottom: -5px; width: 9px; height: 9px; margin-left: -4.5px; border-radius: 50%; background: var(--flap); box-shadow: 0 0 0 4px rgba(255, 207, 51, .18); }
 .mv-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .mv-flap.board-flap i { min-width: clamp(34px, 9vw, 52px); padding: 10px 4px; font-size: clamp(28px, 8vw, 46px); color: var(--flap); background: var(--board-3); border-radius: 5px; }
 .mv-date { font-size: 14px; color: var(--board-muted); }
@@ -1068,6 +1069,17 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .mv-next > span { font-size: 12px; font-weight: 500; color: var(--flap); }
 .mv-next.late > span { color: var(--stamp); }
 .mv-next.done > span { color: var(--st-boarding); }
+
+/* 숫자가 아직 가정일 때 안내 (대출 조건 미정 등) */
+.mv-notice { display: grid; gap: 4px; margin: 0; padding: 12px 14px; background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-left: 4px solid var(--stamp); border-radius: 10px; font-size: 14px; line-height: 1.5; }
+.mv-notice strong { color: var(--stamp); font-size: 13px; }
+
+/* 경우별 표 */
+.mv-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.mv-table th, .mv-table td { padding: 8px 4px; border-bottom: 1px dashed var(--paper-line); text-align: right; }
+.mv-table thead th { font-size: 12px; font-weight: 500; color: var(--paper-muted); }
+.mv-table th:first-child { text-align: left; font-weight: 600; }
+.mv-table tbody tr:last-child > * { border-bottom: 0; }
 
 /* 종이 장부 카드 */
 .mv-card { padding: 16px; background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-radius: 10px; }

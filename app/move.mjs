@@ -62,6 +62,18 @@ export function dday(moveDate, today) {
   return Math.round(dayNum(moveDate) - dayNum(today));
 }
 
+/**
+ * 출발에서 도착까지 여정 위치(0 ~ 1). 출발일 0, 이사 날 1, 그 사이는 지난 날 / 전체 날(12-14 사용자 결정: 날짜로 움직인다).
+ * 출발일이 없거나 날짜 모양이 아니거나 이사 날보다 늦으면 null
+ */
+export function journeyRatio(startDate, moveDate, today) {
+  const iso = /^\d{4}-\d{2}-\d{2}$/;
+  if (!iso.test(String(startDate)) || !iso.test(String(moveDate))) return null;
+  const total = dayNum(moveDate) - dayNum(startDate);
+  if (!(total > 0)) return null;
+  return Math.min(1, Math.max(0, (dayNum(today) - dayNum(startDate)) / total));
+}
+
 export function ddayLabel(n) {
   if (n === 0) return 'D-DAY';
   return n > 0 ? `D-${n}` : `D+${-n}`;

@@ -12,7 +12,22 @@ import {
   formatMan,
   formatAmount,
   runwaySeries,
+  journeyRatio,
 } from '../app/move.mjs';
+
+test('J1. 여정 위치: 출발일 0, 이사 날 1, 그 사이는 지난 날짜 비율, 범위 밖은 0과 1로 자른다', () => {
+  assert.equal(journeyRatio('2026-12-14', '2027-01-19', '2026-12-14'), 0);
+  assert.equal(journeyRatio('2026-12-14', '2027-01-19', '2027-01-19'), 1);
+  assert.equal(journeyRatio('2026-12-14', '2027-01-19', '2027-01-01'), 18 / 36);
+  assert.equal(journeyRatio('2026-12-14', '2027-01-19', '2026-12-01'), 0);
+  assert.equal(journeyRatio('2026-12-14', '2027-01-19', '2027-02-01'), 1);
+});
+
+test('J2. 출발일이 없거나 이사 날보다 늦으면 null(점을 그리지 않는다)', () => {
+  assert.equal(journeyRatio(undefined, '2027-01-19', '2026-12-20'), null);
+  assert.equal(journeyRatio('2027-02-01', '2027-01-19', '2026-12-20'), null);
+  assert.equal(journeyRatio('12월 14일', '2027-01-19', '2026-12-20'), null);
+});
 
 const plan = (over = {}) => ({
   version: 1,
