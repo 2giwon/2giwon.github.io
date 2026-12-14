@@ -1037,3 +1037,147 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .pull-actions { margin: 12px 0 0; }
 .pull-actions button.primary:disabled { opacity: .6; cursor: default; }
 .pull-log { height: 220px; overflow: auto; margin: 0; padding: 10px 12px; background: var(--board); color: var(--board-ink); border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-all; }
+
+/* ═════════════════════════════════════════════════════════════════════════════
+   마곡 이사(#/move, 12-14). 이사를 한 번의 비행편처럼: 검은 안내판 머리에 D-day 글자판(이 화면에서 눈에 띄는 것은 이것 하나),
+   그 아래는 탑승권 종이(--paper) 장부. 돈이 들어오면 --st-boarding(초록), 나가면 --stamp(빨강), 지금 기간은 --flap(노랑).
+   ═════════════════════════════════════════════════════════════════════════════ */
+.mv-page { display: grid; gap: 14px; padding: 14px 0 28px; }
+.mv-grid { display: grid; gap: 14px; }
+.mv-col { display: grid; gap: 14px; align-content: start; }
+@media (min-width: 900px) { .mv-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
+
+/* 머리: 안내판 */
+.mv-hero { display: grid; gap: 14px; padding: 18px 18px 16px; background: var(--board); color: var(--board-ink); border-radius: 14px; }
+.mv-hero-skeleton { min-height: 190px; }
+.mv-hero-skeleton .skeleton span { background: var(--board-3); }
+.mv-route { display: grid; grid-template-columns: auto 1fr auto; align-items: end; gap: 12px; }
+.mv-port { display: grid; gap: 2px; font-size: 15px; font-weight: 700; }
+.mv-port small { font-size: 11px; font-weight: 500; color: var(--board-muted); }
+.mv-port.to { text-align: right; }
+.mv-path { position: relative; height: 18px; margin-bottom: 4px; border-bottom: 1px dashed var(--board-muted); }
+.mv-plane { position: absolute; right: 0; bottom: -5px; width: 9px; height: 9px; border-radius: 50%; background: var(--flap); box-shadow: 0 0 0 4px rgba(255, 207, 51, .18); }
+.mv-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.mv-flap.board-flap i { min-width: clamp(34px, 9vw, 52px); padding: 10px 4px; font-size: clamp(28px, 8vw, 46px); color: var(--flap); background: var(--board-3); border-radius: 5px; }
+.mv-date { font-size: 14px; color: var(--board-muted); }
+.mv-progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; }
+.mv-bar { display: block; height: 6px; border-radius: 3px; background: var(--board-3); overflow: hidden; }
+.mv-bar > span { display: block; height: 100%; background: var(--flap); border-radius: 3px; transition: width .3s ease; }
+.mv-progress-text { font-size: 13px; color: var(--board-muted); font-variant-numeric: tabular-nums; }
+.mv-next { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; margin: 0; padding-top: 12px; border-top: 1px solid var(--board-3); font-size: 15px; font-weight: 600; }
+.mv-next > span { font-size: 12px; font-weight: 500; color: var(--flap); }
+.mv-next.late > span { color: var(--stamp); }
+.mv-next.done > span { color: var(--st-boarding); }
+
+/* 종이 장부 카드 */
+.mv-card { padding: 16px; background: var(--paper); color: var(--paper-ink); border: 1px solid var(--paper-line); border-radius: 10px; }
+.mv-card > h2 { margin: 0 0 12px; font-size: 16px; }
+.mv-card h3 { margin: 14px 0 6px; font-size: 13px; color: var(--paper-muted); }
+.mv-card .muted { color: var(--paper-muted); }
+.mv-amt { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right; }
+.mv-amt.in { color: var(--st-boarding); }
+.mv-amt.out { color: var(--stamp); }
+.mv-amt.quiet { color: var(--paper-ink); font-weight: 600; }
+
+/* 1월 19일 돈: 들어오는 막대와 나가는 막대를 같은 자로 */
+.mv-flow { display: grid; grid-template-columns: 56px 1fr; grid-template-rows: auto auto; gap: 4px 10px; align-items: center; margin-bottom: 10px; }
+.mv-flow-label { grid-row: span 2; font-size: 13px; color: var(--paper-muted); }
+.mv-flow strong { font-size: 15px; font-variant-numeric: tabular-nums; }
+.mv-stack { display: flex; gap: 2px; height: 14px; }
+.mv-stack > span { flex-shrink: 1; min-width: 3px; border-radius: 2px; } /* 칸 사이 틈만큼 줄어들어 카드 밖으로 나가지 않게 */
+.mv-stack.in > span { background: var(--st-boarding); }
+.mv-stack.in > span:nth-child(even) { opacity: .65; }
+.mv-stack.out > span { background: var(--stamp); }
+.mv-stack.out > span:nth-child(even) { opacity: .6; }
+.mv-left { display: grid; gap: 2px; margin: 14px 0 4px; padding: 12px 14px; background: var(--board); color: var(--board-ink); border-radius: 8px; }
+.mv-left span { font-size: 12px; color: var(--board-muted); }
+.mv-left strong { font-size: 22px; color: var(--flap); font-variant-numeric: tabular-nums; }
+.mv-left small { font-size: 12px; color: var(--board-muted); }
+.mv-left.short strong { color: var(--stamp); }
+.mv-more { margin-top: 10px; }
+.mv-more summary { cursor: pointer; font-size: 13px; color: var(--paper-muted); }
+.mv-lines { list-style: none; margin: 0; padding: 0; }
+.mv-lines li { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: baseline; padding: 8px 0; border-bottom: 1px dashed var(--paper-line); font-size: 14px; }
+.mv-lines li:last-child { border-bottom: 0; }
+.mv-line-label { display: grid; gap: 2px; }
+.mv-line-label small, .mv-step-text small, .mv-check-text small { font-size: 12px; color: var(--paper-muted); font-weight: 400; }
+
+/* 이사 날 순서: 실제 순서라 번호를 단다 */
+.mv-steps { list-style: none; margin: 0; padding: 0; counter-reset: step; }
+.mv-steps li { position: relative; display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: baseline; padding: 8px 0 8px 36px; font-size: 14px; counter-increment: step; }
+.mv-steps li::before { content: counter(step); position: absolute; left: 0; top: 6px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; background: var(--paper-ink); color: var(--paper); font-size: 12px; font-weight: 700; }
+.mv-steps li::after { content: ''; position: absolute; left: 11.5px; top: 32px; bottom: -6px; width: 1px; background: var(--paper-line); }
+.mv-steps li:last-child::after { display: none; }
+.mv-steps li.is-in::before { background: var(--st-boarding); }
+.mv-steps li.is-out::before { background: var(--stamp); }
+.mv-step-text { display: grid; gap: 2px; }
+
+/* 날짜별 할 일 */
+.mv-period { border-top: 1px solid var(--paper-line); }
+.mv-period:first-of-type { border-top: 0; }
+.mv-period > summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 10px 0; cursor: pointer; list-style: none; }
+.mv-period > summary::-webkit-details-marker { display: none; }
+.mv-period > summary::before { content: '›'; display: inline-block; width: 10px; color: var(--paper-muted); transition: transform .15s ease; }
+.mv-period[open] > summary::before { transform: rotate(90deg); }
+.mv-period-label { font-weight: 700; font-size: 14px; }
+.mv-period-meta { font-size: 12px; color: var(--paper-muted); }
+.mv-period-count { margin-left: auto; font-size: 12px; color: var(--paper-muted); font-variant-numeric: tabular-nums; }
+.mv-tag { padding: 1px 7px; border-radius: 3px; font-size: 11px; font-weight: 700; }
+.mv-tag.now { background: var(--flap); color: var(--paper-ink); }
+.mv-tag.late { background: var(--stamp); color: #fff; }
+.mv-period.is-now { margin: 0 -16px; padding: 0 16px; background: linear-gradient(90deg, rgba(255, 207, 51, .16), transparent 70%); }
+.mv-checks { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 2px; }
+.mv-check { width: 100%; display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: start; padding: 8px 6px; background: none; border: 0; border-radius: 6px; color: inherit; font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.mv-check:hover { background: rgba(0, 0, 0, .04); }
+.mv-check:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
+.mv-box { width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--paper-muted); border-radius: 4px; display: grid; place-items: center; }
+.mv-check.on .mv-box { background: var(--paper-ink); border-color: var(--paper-ink); }
+.mv-check.on .mv-box::after { content: ''; width: 9px; height: 5px; margin-top: -2px; border-left: 2px solid var(--flap); border-bottom: 2px solid var(--flap); transform: rotate(-45deg); }
+.mv-check.on .mv-check-text { color: var(--paper-muted); text-decoration: line-through; text-decoration-color: var(--paper-line); }
+.mv-check-text { display: grid; gap: 2px; }
+.mv-check.saving { cursor: progress; opacity: .7; }
+.mv-check.saving:hover { background: none; }
+.mv-saving, .mv-done-on { font-size: 11px; color: var(--paper-muted); white-space: nowrap; padding-top: 2px; }
+.mv-card .failure { margin-bottom: 10px; }
+
+/* 축하금 나누기 띠 */
+.mv-split { display: flex; gap: 3px; height: 28px; margin-bottom: 12px; }
+.mv-split .seg { min-width: 4px; border-radius: 4px; }
+.s0 { background: var(--flap); } .s1 { background: var(--paper-ink); } .s2 { background: var(--stamp); } .s3 { background: var(--st-arrived); }
+.mv-legend { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.mv-legend li { display: grid; grid-template-columns: 12px 1fr auto; gap: 4px 10px; align-items: baseline; font-size: 14px; }
+.mv-legend small { grid-column: 2 / -1; font-size: 12px; color: var(--paper-muted); }
+.mv-legend strong, .mv-reserve strong, .mv-runway-facts strong { font-variant-numeric: tabular-nums; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; }
+.mv-reserve { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; margin: 14px 0 0; padding: 10px 12px; border: 1px dashed var(--paper-muted); border-radius: 8px; font-size: 14px; }
+.mv-reserve small { grid-column: 1 / -1; font-size: 12px; color: var(--paper-muted); }
+
+/* 2년 생활 몫 */
+.mv-runway-svg { display: block; width: 100%; height: auto; }
+.mv-runway-svg .area { fill: var(--flap); opacity: .22; }
+.mv-runway-svg .line { fill: none; stroke: var(--paper-ink); stroke-width: 2; stroke-linejoin: round; }
+.mv-runway-svg .lump { fill: var(--stamp); }
+.mv-runway-svg .base { stroke: var(--paper-line); }
+.mv-runway-svg text { font-size: 10px; fill: var(--paper-muted); }
+.mv-runway-facts { list-style: none; margin: 10px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.mv-runway-facts li { display: grid; gap: 2px; font-size: 14px; }
+.mv-runway-facts span { font-size: 12px; color: var(--paper-muted); }
+.mv-hint { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 12px; color: var(--paper-muted); }
+.dot.lump { border-radius: 50%; background: var(--stamp); }
+.mv-foot { margin: 0; font-size: 12px; text-align: center; }
+
+/* 상태판 옆 작은 카드(공항 옆 칸은 어두운 안내판 색) */
+.mv-mini { padding: 0; }
+.mv-mini-sk { padding: 14px; }
+.mv-mini-link { display: grid; gap: 8px; padding: 12px 14px; color: inherit; text-decoration: none; border-radius: inherit; }
+.mv-mini-link:hover { background: var(--board-3); }
+.mv-mini-link:focus-visible { outline: 2px solid var(--flap); outline-offset: -2px; }
+.mv-mini-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.mv-mini-title { font-weight: 700; font-size: 14px; }
+.mv-mini-next { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mv-mini-next.late { color: var(--stamp); }
+.mv-mini-foot { font-size: 12px; color: var(--board-muted); }
+.mv-mini-err { padding: 0 14px 12px; font-size: 13px; color: var(--stamp); }
+.mv-mini > .mv-mini-title { display: block; padding: 12px 14px 4px; }
+.mv-mini .mv-flap.small i { font-size: 12px; min-width: 15px; padding: 3px 2px; }
+@media (prefers-reduced-motion: reduce) { .mv-bar > span, .mv-period > summary::before { transition: none; } }

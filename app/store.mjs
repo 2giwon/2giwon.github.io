@@ -7,6 +7,7 @@ import { parseFigures, figureState } from './figures.mjs';
 import { cache as defaultCache } from './cache.mjs';
 import { parseTasks, emptyTasks, serializeTasks, TASKS_REPO, TASKS_PATH } from './todo.mjs';
 import { parseLinks, LINKS_REPO, LINKS_PATH } from './links.mjs';
+import { parseMovePlan, serializeMovePlan, MOVE_REPO, MOVE_PATH } from './move.mjs';
 import { parseMediaIndex, mediaPath } from './media.mjs';
 import {
   parseMarketplace,
@@ -194,6 +195,37 @@ export function createStore({
     }
   }
 
+  // ─── 이사 플랜 (12-14) ───
+  // 체크를 폰과 맥에서 함께 하므로 캐시하지 않고 늘 최신을 읽는다(할 일 파일과 같은 방식).
+
+  /** @returns {Promise<{state:'ok', data:object, sha:string} | {state:'missing'} | {state:'invalid', error:string}>} 서버 실패는 throw */
+  async function movePlan() {
+    const file = await gh.readFile(MOVE_REPO, MOVE_PATH);
+    if (!file) return { state: 'missing' };
+    const r = parseMovePlan(file.text);
+    return r.ok ? { state: 'ok', data: r.data, sha: file.sha } : { state: 'invalid', error: r.error };
+  }
+
+  /**
+   * 읽기 → change(data) → 쓰기. 충돌하면 다시 읽어 한 번 더. 파일이 없거나 깨졌으면 쓰지 않는다
+   * (할 일 파일과 달리 빈 플랜을 새로 만들 이유가 없고, 잘못 덮어쓰면 돈 표가 사라진다).
+   */
+  async function updateMovePlan(change, message) {
+    for (let attempt = 0; ; attempt += 1) {
+      if (disposed) throw new GitHubError('unauthorized', null, '토큰을 지웠습니다');
+      const cur = await movePlan();
+      if (cur.state !== 'ok') throw new Error(cur.state === 'missing' ? '이사 플랜 파일이 없습니다' : `이사 플랜 형식이 맞지 않습니다 (${cur.error})`);
+      const next = change(cur.data);
+      if (disposed) throw new GitHubError('unauthorized', null, '토큰을 지웠습니다');
+      try {
+        const sha = await gh.writeFile(MOVE_REPO, MOVE_PATH, serializeMovePlan(next), cur.sha, message);
+        return { data: next, sha };
+      } catch (e) {
+        if (!(e instanceof GitHubError && e.kind === 'conflict') || attempt >= 1) throw e;
+      }
+    }
+  }
+
   // ─── 테마 갤러리 (11-26) ───
   // 테마 목록과 미리보기는 공개 테마 저장소에서, 요청과 결과는 personal-docs 에서 읽는다. 캐시하지 않는다.
 
@@ -256,6 +288,8 @@ export function createStore({
     links,
     // 저장은 읽기부터 쓰기까지 전체를 "쓰는 중"으로 센다(새 버전 자동 받기가 그 사이 다시 열지 않게, 리뷰 P2 11-26)
     updateTasks: (change, message) => trackWrite(() => updateTasks(change, message)),
+    movePlan,
+    updateMovePlan: (change, message) => trackWrite(() => updateMovePlan(change, message)),
     mediaIndex,
     mediaBytes,
     themeList,

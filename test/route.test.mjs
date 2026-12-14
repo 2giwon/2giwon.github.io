@@ -49,6 +49,10 @@ test('W6. #/themes 는 테마 갤러리', () => {
   assert.deepEqual(parseRoute('#/themes'), { name: 'themes' });
 });
 
+test('#/move 는 이사 플랜(12-14)', () => {
+  assert.deepEqual(parseRoute('#/move'), { name: 'move' });
+});
+
 test('모르는 주소는 상태판', () => {
   assert.deepEqual(parseRoute('#/xyz'), { name: 'dashboard' });
 });

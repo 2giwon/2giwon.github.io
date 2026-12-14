@@ -3,6 +3,7 @@
 
 import { TASKS_REPO, TASKS_PATH } from './todo.mjs';
 import { THEME_DOCS_REPO, THEME_REQUEST_PATH } from './themes.mjs';
+import { MOVE_REPO, MOVE_PATH } from './move.mjs';
 
 const API = 'https://api.github.com';
 const OWNER = '2giwon';
@@ -14,9 +15,9 @@ const encodePath = (path) => String(path).split('/').map(encodeURIComponent).joi
 
 /**
  * 쓰기는 정한 파일만 허락한다(토큰이 쓰기 권한이라도 화면이 다른 문서를 고치지 않게, 11-11 결정).
- * 할 일 파일, 그리고 테마 요청 파일(11-26). 테마 결과 파일은 맥 앱만 쓴다.
+ * 할 일 파일, 테마 요청 파일(11-26), 이사 플랜 체크(12-14). 테마 결과 파일은 맥 앱만 쓴다.
  */
-const WRITABLE = new Set([`${TASKS_REPO}:${TASKS_PATH}`, `${THEME_DOCS_REPO}:${THEME_REQUEST_PATH}`]);
+const WRITABLE = new Set([`${TASKS_REPO}:${TASKS_PATH}`, `${THEME_DOCS_REPO}:${THEME_REQUEST_PATH}`, `${MOVE_REPO}:${MOVE_PATH}`]);
 
 /** UTF-8 글 ↔ base64. contents API 는 base64 로 주고받는다(atob, btoa 는 한 바이트 글자만 다뤄 한글이 깨진다) */
 function toBase64(text) {

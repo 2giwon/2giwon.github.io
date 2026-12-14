@@ -23,12 +23,13 @@ function modules() {
     import('./screens/themes.mjs'),
     import('./screens/samples.mjs'),
     import('./screens/pull.mjs'),
+    import('./screens/move.mjs'),
   ]);
 }
 
 async function render(force = false) {
   const seq = ++renderSeq;
-  const [dom, storeMod, tokenMod, dashMod, docMod, folderMod, cacheMod, mediaMod, videoMod, themesMod, samplesMod, pullMod] = await modules();
+  const [dom, storeMod, tokenMod, dashMod, docMod, folderMod, cacheMod, mediaMod, videoMod, themesMod, samplesMod, pullMod, moveMod] = await modules();
   if (seq !== renderSeq) return;
   const { h, failure, errorText } = dom;
   const root = document.getElementById('app');
@@ -147,6 +148,7 @@ async function render(force = false) {
   else if (route.name === 'themes') content.replaceChildren(themesMod.themesScreen(store));
   else if (route.name === 'samples') content.replaceChildren(samplesMod.samplesScreen(store, route.sample));
   else if (route.name === 'pull') content.replaceChildren(pullMod.pullScreen());
+  else if (route.name === 'move') content.replaceChildren(moveMod.moveScreen(store));
   else content.replaceChildren(dashMod.dashboardScreen(store, catalog));
   window.scrollTo(0, 0);
 }

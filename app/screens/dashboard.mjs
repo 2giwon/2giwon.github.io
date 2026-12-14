@@ -4,6 +4,7 @@
 // - 옆 칸: 오늘 도착(끝낸 일), 나중에 탑승, 도착 안내(최신 문서), 운항 기록(최근 14일 그래프)
 // - 라운지 창문: Claude 테마
 // - 세션 카드: Claude 데스크탑 앱 세션마다 캐릭터로 지금 하는 일(sessions.mjs, 11-27)
+// - 마곡 이사 카드: D-day, 다음 할 일, 진행률. 누르면 #/move(screens/move.mjs, 12-14)
 // PC 는 두 칸(왼쪽 레일과 관제탑, 오른쪽 옆 칸), 폰은 한 줄로 쌓는다(style.css .airport)
 
 import { h, skeleton, failure, empty, errorText, koDate } from '../dom.mjs';
@@ -18,6 +19,7 @@ import { towerStatus, towerLabel, flightPrefix, TOWER_LABEL, towerNowText } from
 import { VIDEO_REPO, VIDEO_TASKS_PATH, STATUS_LABEL, parseTaskList, nextUp } from '../video.mjs';
 import { LAB } from '../catalog.mjs';
 import { sessionsCard } from './sessions.mjs';
+import { moveCard } from './move.mjs';
 
 const TIMELINE_DAYS = 14;
 const LATEST_COUNT = 10;
@@ -394,6 +396,7 @@ export function dashboardScreen(store, catalog) {
     // 세션 카드(방 장면)는 왼쪽 큰 기둥 맨 위, 오늘 탑승할 주문 위(11-27 사용자 요청: 영역을 더 크게)
     h('div', { class: 'ap-main' }, sessions, rail, tower.section, lounge),
     // 귀가편 6211 은 탑승권 레일 머리의 시계 옆으로 옮겼다(#163, passes.mjs)
-    h('aside', { class: 'ap-aside' }, side, h('div', { class: 'ap-bottom' }, arrivalsSection(catalog), flightLogSection(catalog)))
+    // 마곡 이사 작은 카드(12-14): 옆 칸 아래 묶음 맨 위. 상단 바 아이콘으로 만들지 않는다(사용자 지시)
+    h('aside', { class: 'ap-aside' }, side, h('div', { class: 'ap-bottom' }, moveCard(store), arrivalsSection(catalog), flightLogSection(catalog)))
   );
 }

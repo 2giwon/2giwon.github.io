@@ -206,3 +206,47 @@ test('W7. requestTheme 은 요청 파일을 sha 와 함께 쓰고, 충돌하면 
   assert.equal(saved.theme, 'harvest-home');
   assert.match(puts[1].url, /claude-theme\/request\.json$/);
 });
+
+// ─── 이사 플랜 (12-14) ─────────────────────────────────────────────────────────
+
+const moveFile = (done = false) =>
+  JSON.stringify({ version: 1, moveDate: '2027-01-19', periods: [{ id: 'p1', label: '확정', items: [{ id: 'bank', text: '은행', done }, { id: 'owner', text: '집주인', done: false }] }] });
+const check = (id) => (data) => ({ ...data, periods: data.periods.map((p) => ({ ...p, items: p.items.map((i) => (i.id === id ? { ...i, done: true } : i)) })) });
+
+test('M1. movePlan() 은 이사 플랜 파일을 읽고, 없으면 missing, 형식이 틀리면 invalid', async () => {
+  const fetch = scriptedFetch({ gets: [getFile(moveFile(), 'm1')] });
+  const ok = await makeStore(fetch).movePlan();
+  assert.equal(ok.state, 'ok');
+  assert.equal(ok.sha, 'm1');
+  assert.equal(ok.data.moveDate, '2027-01-19');
+  assert.match(fetch.calls[0].url, /personal-docs\/contents\/worknote\/move-plan\.json$/);
+  assert.equal((await makeStore(scriptedFetch({ gets: [{ status: 404 }] })).movePlan()).state, 'missing');
+  assert.equal((await makeStore(scriptedFetch({ gets: [getFile('{ 깨짐', 'm1')] })).movePlan()).state, 'invalid');
+});
+
+test('M2. 체크 저장 중 충돌이면 다시 읽어 최신 파일에 다시 적용한다(폰에서 먼저 체크한 것을 지우지 않는다)', async () => {
+  const fetch = scriptedFetch({
+    gets: [getFile(moveFile(), 'm1'), getFile(moveFile(true), 'm2')],
+    puts: [{ status: 409 }, { status: 200, body: { content: { sha: 'm3' } } }],
+  });
+  const r = await makeStore(fetch).updateMovePlan(check('owner'), '이사 체크: 집주인');
+  assert.equal(r.sha, 'm3');
+  const lastPut = fetch.calls.filter((c) => c.method === 'PUT').at(-1);
+  assert.equal(lastPut.body.sha, 'm2');
+  const saved = JSON.parse(Buffer.from(lastPut.body.content, 'base64').toString('utf8'));
+  assert.deepEqual(saved.periods[0].items.map((i) => i.done), [true, true]);
+});
+
+test('M3. 파일이 없거나 형식이 틀리면 쓰지 않는다(빈 플랜으로 덮어쓰지 않게)', async () => {
+  for (const get of [{ status: 404 }, getFile('{ 깨짐', 'm1')]) {
+    const fetch = scriptedFetch({ gets: [get] });
+    await assert.rejects(makeStore(fetch).updateMovePlan(check('bank'), 'm'));
+    assert.equal(fetch.calls.filter((c) => c.method === 'PUT').length, 0);
+  }
+});
+
+test('M4. 토큰을 지운 뒤에는 이사 플랜에 쓰지 않는다', async () => {
+  const store = makeStore(scriptedFetch({ gets: [getFile(moveFile(), 'm1')] }));
+  store.dispose();
+  await assert.rejects(store.updateMovePlan(check('bank'), 'm'));
+});
