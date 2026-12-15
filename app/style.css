@@ -1047,6 +1047,36 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .mv-col { display: grid; gap: 14px; align-content: start; }
 @media (min-width: 900px) { .mv-grid { grid-template-columns: 1fr 1fr; align-items: start; } }
 
+/* 반전세 날짜별 돈, 지역별 월세 (12-16). 날짜마다 종이 한 칸, 끝에 그날까지 남는 돈 */
+.mv-bullets { margin: 8px 0 0; padding-left: 18px; font-size: 13px; line-height: 1.55; color: var(--paper-muted); }
+.mv-ledger { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 10px; }
+.mv-day { padding: 10px 12px; border: 1px solid var(--paper-line); border-left: 4px solid var(--paper-ink); border-radius: 8px; }
+.mv-day.is-gap { border-left-color: var(--paper-line); }
+.mv-day.is-unfunded { border-left-color: var(--stamp); }
+.mv-day-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 14px; }
+.mv-day .mv-lines li { padding: 6px 0; }
+.mv-line-label small { display: block; }
+.mv-day-bal { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 6px 0 0; padding-top: 6px; border-top: 1px solid var(--paper-ink); font-size: 12px; color: var(--paper-muted); }
+.mv-day-bal strong { font-size: 15px; color: var(--paper-ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mv-day-bal.short strong { color: var(--stamp); }
+.mv-day-bal.gap { border-top-style: dashed; border-top-color: var(--paper-line); }
+.mv-lease-note { margin: 10px 0 0; font-size: 12px; }
+.mv-tag.quiet { background: var(--paper-line); color: var(--paper-ink); }
+.mv-region { border-top: 1px dashed var(--paper-line); padding: 8px 0; }
+.mv-region > summary { display: flex; align-items: center; gap: 8px; cursor: pointer; font-size: 15px; font-weight: 700; }
+.mv-region > summary .mv-period-count { margin-left: auto; font-size: 12px; font-weight: 500; color: var(--paper-muted); }
+.mv-rental-list { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.mv-rental { padding: 10px 12px; border: 1px solid var(--paper-line); border-radius: 8px; font-size: 14px; }
+.mv-rental.is-pick { border: 2px solid var(--paper-ink); }
+.mv-rental.is-blocked { opacity: 0.7; }
+.mv-rental-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mv-rental-price { margin: 4px 0 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mv-rental-price small { display: block; font-weight: 400; font-size: 12px; color: var(--paper-muted); }
+.mv-rental-meta { margin: 2px 0 0; font-size: 12px; color: var(--paper-muted); }
+.mv-rental .mv-hint { margin-top: 4px; }
+.mv-rental-link { display: inline-block; margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: var(--paper-ink); color: var(--paper); font-size: 13px; font-weight: 600; text-decoration: none; }
+.mv-rental-link:focus-visible { outline: 2px solid var(--flap); outline-offset: 2px; }
+
 /* 머리: 안내판 */
 .mv-hero { display: grid; gap: 14px; padding: 18px 18px 16px; background: var(--board); color: var(--board-ink); border-radius: 14px; }
 .mv-hero-skeleton { min-height: 190px; }

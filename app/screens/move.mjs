@@ -17,6 +17,8 @@ import {
   amountMax,
   runwaySeries,
   journeyRatio,
+  leaseLedger,
+  naverLandUrl,
 } from '../move.mjs';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -105,6 +107,110 @@ function scenariosSection(plan) {
       h('tbody', null, rows.map((r) => h('tr', null, r.map((c, i) => (i === 0 ? h('th', { scope: 'row' }, String(c)) : h('td', { class: `mv-amt ${tone(c)}` }, String(c)))))))
     ),
     typeof s.note === 'string' ? h('p', { class: 'mv-hint' }, s.note) : null
+  );
+}
+
+// ─── 반전세 날짜별 돈, 지역별 월세 (12-16 사용자 요청) ──────────────────────────
+
+/** [최소, 최대]를 부호 붙여 쓴다. 남는 돈이 마이너스일 수 있어서 formatAmount(부호를 뗀다) 대신 쓴다 */
+const signedRange = ([a, b]) => {
+  const one = (v) => `${v < 0 ? '−' : ''}${formatMan(v)}`;
+  return a === b ? one(a) : `${one(a)} ~ ${one(b)}`;
+};
+
+/** 날짜별로 들어오고 나가는 돈과 출처, 그날까지 통장에 남는 돈. 데이터에 leaseOut 이 없으면 그리지 않는다 */
+function leaseSection(plan) {
+  const l = plan.leaseOut;
+  if (!l || !Array.isArray(l.days) || !l.days.length) return null;
+  const days = leaseLedger(l.days.filter((d) => typeof d?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.date)));
+  return h(
+    'section',
+    { class: 'mv-card mv-lease' },
+    h('h2', null, l.title ?? '반전세로 갈 때 날짜별 돈'),
+    typeof l.warning === 'string' ? h('p', { class: 'mv-notice', role: 'note' }, h('strong', null, '먼저 알아 둘 것'), l.warning) : null,
+    Array.isArray(l.assumptions) && l.assumptions.length
+      ? h('details', { class: 'mv-more' }, h('summary', null, '계산 조건'), h('ul', { class: 'mv-bullets' }, l.assumptions.map((a) => h('li', null, String(a)))))
+      : null,
+    days.length
+      ? h(
+          'ol',
+          { class: 'mv-ledger' },
+          days.map((d) => {
+            const items = Array.isArray(d.items) ? d.items : [];
+            const short = d.balance && d.balance[0] < 0;
+            return h(
+              'li',
+              { class: `mv-day${d.balance ? '' : ' is-gap'}${d.unfunded ? ' is-unfunded' : ''}` },
+              h('div', { class: 'mv-day-head' }, h('strong', null, longDate(d.date)), d.label ? h('span', { class: 'mv-tag now' }, d.label) : null, d.unfunded ? h('span', { class: 'mv-tag late' }, '낼 돈 없음') : null),
+              items.length
+                ? h(
+                    'ul',
+                    { class: 'mv-lines' },
+                    items.map((i) =>
+                      h(
+                        'li',
+                        null,
+                        h('span', { class: 'mv-line-label' }, i.label, i.from ? h('small', null, i.from) : null),
+                        h('span', { class: `mv-amt ${i.dir === 'out' ? 'out' : i.dir === 'in' ? 'in' : 'quiet'}` }, `${i.dir === 'out' ? '−' : i.dir === 'in' ? '+' : ''}${formatAmount(i.amount)}`)
+                      )
+                    )
+                  )
+                : null,
+              d.note ? h('p', { class: 'mv-hint' }, d.note) : null,
+              d.balance
+                ? h('p', { class: `mv-day-bal${short ? ' short' : ''}` }, h('span', null, short ? '통장에 남는 돈 (마이너스면 모자라요)' : '통장에 남는 돈'), h('strong', null, signedRange(d.balance)))
+                : h('p', { class: 'mv-day-bal gap' }, h('span', null, '통장 계산에 넣지 않은 날짜예요'))
+            );
+          })
+        )
+      : empty('날짜별 돈이 아직 없어요'),
+    typeof l.note === 'string' ? h('p', { class: 'muted mv-lease-note' }, l.note) : null
+  );
+}
+
+/** 강서구, 김포, 수원처럼 지역별로 월세 매물. 매물마다 네이버 부동산 검색 링크 */
+function rentalsSection(plan) {
+  const r = plan.rentals;
+  if (!r || !Array.isArray(r.regions) || !r.regions.length) return null;
+  const num = (v) => typeof v === 'number' && Number.isFinite(v);
+  return h(
+    'section',
+    { class: 'mv-card mv-rentals' },
+    h('h2', null, r.title ?? '어디로 이사 갈까 (월세)'),
+    typeof r.note === 'string' ? h('p', { class: 'muted' }, r.note) : null,
+    r.regions.map((g, gi) => {
+      const items = Array.isArray(g.items) ? g.items : [];
+      return h(
+        'details',
+        { class: 'mv-region', open: gi === 0 || g.open === true },
+        h('summary', null, h('span', { class: 'mv-period-label' }, g.name), g.verdict ? h('span', { class: `mv-tag ${g.best ? 'now' : 'quiet'}` }, g.verdict) : null, h('span', { class: 'mv-period-count' }, `${items.length}곳`)),
+        Array.isArray(g.facts) && g.facts.length ? h('ul', { class: 'mv-bullets' }, g.facts.map((f) => h('li', null, String(f)))) : null,
+        items.length
+          ? h(
+              'ul',
+              { class: 'mv-rental-list' },
+              items.map((i) => {
+                const url = naverLandUrl(i.naver ?? `${g.name} ${i.name}`);
+                const monthly = num(i.rent) ? i.rent + (num(i.fee) ? i.fee : 0) : null;
+                return h(
+                  'li',
+                  { class: `mv-rental${i.pick ? ' is-pick' : ''}${i.blocked ? ' is-blocked' : ''}` },
+                  h('div', { class: 'mv-rental-head' }, h('strong', null, i.name), i.pick ? h('span', { class: 'mv-tag now' }, '추천') : null, i.blocked ? h('span', { class: 'mv-tag late' }, i.blocked) : null),
+                  h(
+                    'p',
+                    { class: 'mv-rental-price' },
+                    num(i.deposit) && num(i.rent) ? `보증금 ${formatMan(i.deposit)} / 월세 ${formatMan(i.rent)}` : '',
+                    monthly !== null ? h('small', null, `관리비 포함 한 달 약 ${formatMan(monthly)}`) : null
+                  ),
+                  i.meta ? h('p', { class: 'mv-rental-meta' }, i.meta) : null,
+                  i.note ? h('p', { class: 'mv-hint' }, i.note) : null,
+                  url ? h('a', { class: 'mv-rental-link', href: url, target: '_blank', rel: 'noopener noreferrer' }, '네이버 부동산에서 찾기') : null
+                );
+              })
+            )
+          : h('p', { class: 'muted' }, '이 지역에는 조건에 맞는 매물을 찾지 못했어요')
+      );
+    })
   );
 }
 
@@ -400,6 +506,7 @@ export function moveScreen(store) {
         { class: 'mv-page' },
         hero(plan, today(), spin),
         noticeBanner(plan),
+        plan.leaseOut || plan.rentals ? h('div', { class: 'mv-grid' }, h('div', { class: 'mv-col' }, leaseSection(plan)), h('div', { class: 'mv-col' }, rentalsSection(plan))) : null,
         h(
           'div',
           { class: 'mv-grid' },

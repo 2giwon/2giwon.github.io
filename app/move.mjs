@@ -152,6 +152,42 @@ const addMonth = (ym, k) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
+/** 금액을 [최소, 최대]로. 숫자도 범위가 아니면 null(글자 금액은 아직 모르는 돈이라 계산에서 뺀다) */
+const asRange = (a) => (typeof a === 'number' ? [a, a] : Array.isArray(a) && a.length === 2 && a.every((x) => typeof x === 'number') ? [Math.min(...a), Math.max(...a)] : null);
+
+/**
+ * 반전세 날짜별 돈(12-16 사용자 요청). 날짜마다 net(그날 더하고 뺀 돈)과 balance(그날까지 통장에 남는 돈)를 [최소, 최대]로 붙인다.
+ * track:false 인 날(낼 돈이 정해지지 않은 먼 날짜)은 balance 가 null 이고 뒤 날짜에도 더하지 않는다.
+ * 금액이 글자이거나 dir(in, out)이 없는 줄은 계산에서 뺀다.
+ */
+export function leaseLedger(days) {
+  if (!Array.isArray(days)) return [];
+  let bal = [0, 0];
+  return days.map((d) => {
+    const net = [0, 0];
+    for (const i of Array.isArray(d.items) ? d.items : []) {
+      const r = asRange(i.amount);
+      if (!r || (i.dir !== 'in' && i.dir !== 'out')) continue;
+      if (i.dir === 'in') {
+        net[0] += r[0];
+        net[1] += r[1];
+      } else {
+        net[0] -= r[1];
+        net[1] -= r[0];
+      }
+    }
+    if (d.track === false) return { ...d, net, balance: null };
+    bal = [bal[0] + net[0], bal[1] + net[1]];
+    return { ...d, net, balance: bal };
+  });
+}
+
+/** 네이버 부동산(모바일) 검색 주소. 단지 번호를 몰라도 단지 이름으로 바로 찾게 한다 */
+export function naverLandUrl(query) {
+  if (typeof query !== 'string' || !query.trim()) return null;
+  return `https://m.land.naver.com/search/result/${encodeURIComponent(query.trim())}`;
+}
+
 /**
  * 생활 몫이 줄어드는 모습. 첫 칸은 시작 전 달의 잔액, 그 뒤 months 달 동안 매달 빼고 목돈 달은 더 뺀다.
  * @returns {{month:string, balance:number}[]}

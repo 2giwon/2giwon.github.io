@@ -13,6 +13,8 @@ import {
   formatAmount,
   runwaySeries,
   journeyRatio,
+  leaseLedger,
+  naverLandUrl,
 } from '../app/move.mjs';
 
 test('J1. 여정 위치: 출발일 0, 이사 날 1, 그 사이는 지난 날짜 비율, 범위 밖은 0과 1로 자른다', () => {
@@ -163,4 +165,47 @@ test('13. 생활 몫: 매달 빼고, 목돈 나가는 달은 더 뺀다', () => 
     { month: '2027-12', balance: 800 },
     { month: '2028-01', balance: 650 },
   ]);
+});
+
+// ─── 반전세 날짜별 돈, 지역별 월세 ─────────────────────────────────────────────
+
+test('14. 날짜별 돈: 들어오면 더하고 나가면 빼며, 범위 금액은 남는 돈도 범위로 쌓는다', () => {
+  const days = leaseLedger([
+    { date: '2026-12-16', items: [{ label: '통장', amount: 1000, dir: 'in' }] },
+    { date: '2027-01-28', items: [{ label: '대출', amount: 1000, dir: 'in' }, { label: '세금', amount: [300, 400], dir: 'out' }] },
+    { date: '2027-02-19', items: [{ label: '월세', amount: 50, dir: 'out' }] },
+  ]);
+  assert.deepEqual(
+    days.map((d) => d.balance),
+    [
+      [1000, 1000],
+      [1600, 1700],
+      [1550, 1650],
+    ]
+  );
+  assert.deepEqual(days[1].net, [600, 700]);
+});
+
+test('15. 날짜별 돈: track:false 인 날은 남는 돈을 계산하지 않고(null) 뒤 날짜에도 더하지 않는다', () => {
+  const days = leaseLedger([
+    { date: '2027-01-19', items: [{ label: '보증금', amount: 100, dir: 'in' }] },
+    { date: '2028-01-19', track: false, items: [{ label: '목돈', amount: 9000, dir: 'out' }] },
+    { date: '2027-02-28', items: [{ label: '보너스', amount: 50, dir: 'in' }] },
+  ]);
+  assert.equal(days[1].balance, null);
+  assert.deepEqual(days[1].net, [-9000, -9000]);
+  assert.deepEqual(days[2].balance, [150, 150]);
+});
+
+test('16. 날짜별 돈: 금액이 글자(아직 모름)거나 방향이 없는 줄은 계산에서 빼고, 항목이 없으면 빈 목록', () => {
+  const days = leaseLedger([{ date: '2027-02-28', items: [{ label: '모름', amount: '시행사 확인' , dir: 'in' }, { label: '방향 없음', amount: 10 }, { label: '이자', amount: 30, dir: 'out' }] }]);
+  assert.deepEqual(days[0].balance, [-30, -30]);
+  assert.deepEqual(leaseLedger(undefined), []);
+  assert.deepEqual(leaseLedger([{ date: '2027-01-01' }])[0].balance, [0, 0]);
+});
+
+test('17. 네이버 부동산 검색 주소: 검색어를 주소용 글자로 바꾸고, 빈 검색어면 null', () => {
+  assert.equal(naverLandUrl('서울 예시아파트'), 'https://m.land.naver.com/search/result/%EC%84%9C%EC%9A%B8%20%EC%98%88%EC%8B%9C%EC%95%84%ED%8C%8C%ED%8A%B8');
+  assert.equal(naverLandUrl('  '), null);
+  assert.equal(naverLandUrl(undefined), null);
 });
