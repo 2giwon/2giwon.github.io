@@ -183,6 +183,26 @@ export function leaseLedger(days) {
 }
 
 /** 네이버 부동산(모바일) 검색 주소. 단지 번호를 몰라도 단지 이름으로 바로 찾게 한다 */
+/**
+ * 배수진 단계: 날짜와 기준 금액(below)이 맞는 단계만 날짜 순서로 돌려주고,
+ * 오늘이거나 오늘 뒤인 첫 단계를 next, 그 앞은 past, 그 뒤는 later 로 표시한다
+ */
+export function guardrailSteps(steps, todayIso) {
+  if (!Array.isArray(steps)) return [];
+  const valid = steps
+    .filter((s) => s && typeof s.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s.date) && typeof s.below === 'number' && Number.isFinite(s.below))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  let nextFound = false;
+  return valid.map((s) => {
+    let state = 'past';
+    if (s.date >= todayIso) {
+      state = nextFound ? 'later' : 'next';
+      nextFound = true;
+    }
+    return { ...s, state };
+  });
+}
+
 export function naverLandUrl(query) {
   if (typeof query !== 'string' || !query.trim()) return null;
   return `https://m.land.naver.com/search/result/${encodeURIComponent(query.trim())}`;

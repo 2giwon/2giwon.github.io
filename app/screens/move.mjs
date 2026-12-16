@@ -19,6 +19,7 @@ import {
   journeyRatio,
   leaseLedger,
   naverLandUrl,
+  guardrailSteps,
 } from '../move.mjs';
 
 const WEEK = ['일', '월', '화', '수', '목', '금', '토'];
@@ -111,6 +112,35 @@ function scenariosSection(plan) {
 }
 
 // ─── 반전세 날짜별 돈, 지역별 월세 (12-16 사용자 요청) ──────────────────────────
+
+/** 배수진: 정해 둔 날에 '내 주식 전체'가 기준 금액보다 적으면 할 일. 날짜별 돈과 따로 그린다(12-16 사용자 요청). 단계가 없으면 그리지 않는다 */
+function guardrailSection(plan) {
+  const g = plan.guardrail;
+  const steps = guardrailSteps(g?.steps, today());
+  if (!g || !steps.length) return null;
+  // 줄마다 새로 만든다. 한 요소를 여러 줄이 같이 쓰면 마지막 줄로 옮겨 가서 앞줄 표시가 사라진다
+  const stateTag = (state) => (state === 'past' ? h('span', { class: 'mv-tag quiet' }, '지남') : state === 'next' ? h('span', { class: 'mv-tag now' }, '다음') : null);
+  return h(
+    'section',
+    { class: 'mv-card mv-guard' },
+    h('h2', null, g.title ?? '배수진'),
+    typeof g.rule === 'string' ? h('p', { class: 'mv-notice', role: 'note' }, h('strong', null, '판정 기준'), g.rule) : null,
+    h(
+      'ol',
+      { class: 'mv-guard-list' },
+      steps.map((s) =>
+        h(
+          'li',
+          { class: `mv-guard-step is-${s.state}` },
+          h('div', { class: 'mv-day-head' }, h('strong', null, longDate(s.date)), s.label ? h('span', { class: 'mv-tag late' }, s.label) : null, stateTag(s.state)),
+          h('p', { class: 'mv-guard-if' }, '내 주식 전체가 ', h('strong', null, formatMan(s.below)), '보다 적으면'),
+          typeof s.action === 'string' ? h('p', { class: 'mv-guard-do' }, s.action) : null
+        )
+      )
+    ),
+    typeof g.note === 'string' ? h('p', { class: 'muted mv-lease-note' }, g.note) : null
+  );
+}
 
 /** [최소, 최대]를 부호 붙여 쓴다. 남는 돈이 마이너스일 수 있어서 formatAmount(부호를 뗀다) 대신 쓴다 */
 const signedRange = ([a, b]) => {
@@ -507,6 +537,7 @@ export function moveScreen(store) {
         hero(plan, today(), spin),
         noticeBanner(plan),
         plan.leaseOut || plan.rentals ? h('div', { class: 'mv-grid' }, h('div', { class: 'mv-col' }, leaseSection(plan)), h('div', { class: 'mv-col' }, rentalsSection(plan))) : null,
+        guardrailSection(plan),
         h(
           'div',
           { class: 'mv-grid' },

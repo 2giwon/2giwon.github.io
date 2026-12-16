@@ -15,6 +15,7 @@ import {
   journeyRatio,
   leaseLedger,
   naverLandUrl,
+  guardrailSteps,
 } from '../app/move.mjs';
 
 test('J1. 여정 위치: 출발일 0, 이사 날 1, 그 사이는 지난 날짜 비율, 범위 밖은 0과 1로 자른다', () => {
@@ -208,4 +209,41 @@ test('17. 네이버 부동산 검색 주소: 검색어를 주소용 글자로 �
   assert.equal(naverLandUrl('서울 예시아파트'), 'https://m.land.naver.com/search/result/%EC%84%9C%EC%9A%B8%20%EC%98%88%EC%8B%9C%EC%95%84%ED%8C%8C%ED%8A%B8');
   assert.equal(naverLandUrl('  '), null);
   assert.equal(naverLandUrl(undefined), null);
+});
+
+test('18. 배수진 단계: 날짜 순서로 정렬하고, 오늘 이후 첫 단계를 다음 단계로 고른다', () => {
+  const steps = guardrailSteps(
+    [
+      { date: '2027-03-01', label: '둘째', below: 500, action: '실행' },
+      { date: '2027-01-01', label: '첫째', below: 900, action: '준비' },
+      { date: '2027-05-01', label: '셋째', below: 300, action: '점검' },
+    ],
+    '2027-02-01'
+  );
+  assert.deepEqual(steps.map((s) => s.label), ['첫째', '둘째', '셋째']);
+  assert.deepEqual(steps.map((s) => s.state), ['past', 'next', 'later']);
+});
+
+test('19. 배수진 단계: 오늘과 같은 날짜는 다음 단계이고, 모두 지나면 다음 단계가 없다', () => {
+  const rows = [
+    { date: '2027-01-01', label: '첫째', below: 900, action: '준비' },
+    { date: '2027-03-01', label: '둘째', below: 500, action: '실행' },
+  ];
+  assert.deepEqual(guardrailSteps(rows, '2027-03-01').map((s) => s.state), ['past', 'next']);
+  assert.deepEqual(guardrailSteps(rows, '2027-04-01').map((s) => s.state), ['past', 'past']);
+});
+
+test('20. 배수진 단계: 날짜나 기준 금액이 잘못된 단계는 빼고, 목록이 아니면 빈 목록', () => {
+  const steps = guardrailSteps(
+    [
+      { date: '2027-13', label: '날짜 틀림', below: 100 },
+      { date: '2027-01-01', label: '금액 없음' },
+      { date: '2027-01-02', label: '금액 글자', below: '모름' },
+      { date: '2027-01-03', label: '정상', below: 100 },
+      null,
+    ],
+    '2026-12-01'
+  );
+  assert.deepEqual(steps.map((s) => s.label), ['정상']);
+  assert.deepEqual(guardrailSteps(undefined, '2026-12-01'), []);
 });

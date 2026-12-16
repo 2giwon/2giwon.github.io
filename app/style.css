@@ -1077,6 +1077,15 @@ a.sess-row:hover, a.sess-row:focus-visible { background: var(--board-3); }
 .mv-rental-link { display: inline-block; margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: var(--paper-ink); color: var(--paper); font-size: 13px; font-weight: 600; text-decoration: none; }
 .mv-rental-link:focus-visible { outline: 2px solid var(--flap); outline-offset: 2px; }
 
+/* 배수진: 날짜별 돈과 따로 보이는 카드. 다음 단계만 노란 선으로 강조한다 */
+.mv-guard { margin-top: 16px; }
+.mv-guard-list { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
+.mv-guard-step { padding: 10px 12px; border: 1px solid var(--paper-line); border-left-width: 4px; border-radius: 8px; }
+.mv-guard-step.is-next { border-left-color: var(--flap); }
+.mv-guard-step.is-past { opacity: 0.6; }
+.mv-guard-if { margin: 6px 0 0; font-size: 14px; }
+.mv-guard-do { margin: 4px 0 0; font-size: 13px; color: var(--paper-muted); }
+
 /* 머리: 안내판 */
 .mv-hero { display: grid; gap: 14px; padding: 18px 18px 16px; background: var(--board); color: var(--board-ink); border-radius: 14px; }
 .mv-hero-skeleton { min-height: 190px; }
