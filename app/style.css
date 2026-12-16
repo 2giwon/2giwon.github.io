@@ -580,7 +580,8 @@ button.primary {
 .dc-colon { display: inline-flex; flex-direction: column; justify-content: center; gap: 6px; width: 6px; height: 26px; }
 .dc-colon i { display: block; width: 4px; height: 4px; border-radius: 1px; background: var(--led); box-shadow: 0 0 4px var(--led); transition: opacity .12s linear; }
 .dc-colon.off i { opacity: .1; box-shadow: none; }
-@media (max-width: 759px) { .dc-digit { width: 12px; height: 21px; } .dc-colon { height: 21px; gap: 5px; } }
+/* 폰: 시:분:초 여섯 자리가 되면서(12-16) 숫자를 12px 에서 10px 로 줄여 머리줄 폭을 맞춘다 */
+@media (max-width: 759px) { .dc { gap: 2px; padding: 4px 6px; } .dc-digit { width: 10px; height: 18px; } .dc-colon { height: 18px; gap: 4px; width: 5px; } }
 .bp-status { margin: 6px 0 0; min-height: 18px; font-size: 13px; color: var(--board-muted); }
 .bp-status.saving { color: var(--flap); }
 .bp-status.error { color: #ff8a80; }
@@ -819,8 +820,11 @@ button.primary {
 .ts .failure { margin-top: 6px; font-size: 12px; }
 @media (prefers-reduced-motion: reduce) { .ts-track.loading, .ts-note.ts-skel { animation: none; } }
 /* 좁은 폰(400px 이하): 저녁에 출근편과 귀가편 타일이 둘 다 보이면 시계 묶음이 넘친다(codex P2 11-30, 360px 에서 338px 필요). 그림과 틈을 줄인다 */
+/* 시계가 시:분:초 여섯 자리가 되면서(12-16) 시계 하나가 82px 에서 96px 로 넓어져 360px 에서 다시 넘친다. 숫자를 9px 로 더 줄여 88px 로 맞춘다 */
 @media (max-width: 400px) {
   .dc-pair { gap: 6px; }
+  .dc-digit { width: 9px; height: 16px; }
+  .dc-colon { height: 16px; width: 4px; gap: 4px; }
   .cm-tile { width: 56px; height: 34px; }
   .cm-icon svg { width: 54px; height: 34px; }
 }

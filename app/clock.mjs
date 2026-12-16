@@ -19,8 +19,14 @@ export const SEGMENTS = {
 
 const pad = (n) => String(n).padStart(2, '0');
 
-/** 24시간제 네 자리(HHMM) */
-export const clockDigits = (d) => `${pad(d.getHours())}${pad(d.getMinutes())}`;
+/** 24시간제 여섯 자리(HHMMSS). 12-16 사용자 요청으로 초를 붙였다 */
+export const clockDigits = (d) => `${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+
+/** 지금 시각 시계를 화면 읽기 프로그램이 읽는 문구 */
+export const clockLabel = (s) => `지금 ${s.slice(0, 2)}시 ${s.slice(2, 4)}분 ${s.slice(4)}초`;
+
+/** 퇴근까지 시계를 화면 읽기 프로그램이 읽는 문구 */
+export const offWorkLabel = (s) => `퇴근까지 ${Number(s.slice(0, 2))}시간 ${Number(s.slice(2, 4))}분 ${Number(s.slice(4))}초`;
 
 /** 가운데 : 는 짝수 초에 켜진다 */
 export const colonOn = (d) => d.getSeconds() % 2 === 0;
@@ -51,23 +57,27 @@ export function digitSvg(digit) {
 const OFF_WORK = { h: 17, m: 30 }; // 퇴근 시각 오후 5시 30분(11-26 사용자)
 
 /**
- * 퇴근까지 남은 시간. working 이면 시, 분 네 자리(남은 초는 올려서 센다), 5시 30분이 지나면 done(0000), 토요일과 일요일은 weekend(----)
+ * 퇴근까지 남은 시간. working 이면 시, 분, 초 여섯 자리(남은 밀리초는 올려서 센다), 5시 30분이 지나면 done(000000),
+ * 토요일과 일요일은 weekend(------). 12-16 사용자 요청으로 초를 붙였다
  */
 export function untilOffWork(d, off = OFF_WORK) {
   const day = d.getDay();
-  if (day === 0 || day === 6) return { state: 'weekend', digits: '----' };
+  if (day === 0 || day === 6) return { state: 'weekend', digits: '------' };
   const end = new Date(d.getFullYear(), d.getMonth(), d.getDate(), off.h, off.m, 0, 0);
   const ms = end - d;
-  if (ms <= 0) return { state: 'done', digits: '0000' };
-  const mins = Math.ceil(ms / 60000);
-  return { state: 'working', digits: `${pad(Math.floor(mins / 60))}${pad(mins % 60)}` };
+  if (ms <= 0) return { state: 'done', digits: '000000' };
+  const secs = Math.ceil(ms / 1000);
+  return { state: 'working', digits: `${pad(Math.floor(secs / 3600))}${pad(Math.floor(secs / 60) % 60)}${pad(secs % 60)}` };
 }
 
 const COUNTDOWN_LABEL = { working: '퇴근까지', done: '퇴근!', weekend: '주말' };
 
 /** 지금 시각 시계(노랑) */
 export function digitalClock(h, now = () => new Date()) {
-  return ledClock(h, now, (d) => ({ digits: clockDigits(d), label: `지금 ${clockDigits(d).slice(0, 2)}시 ${clockDigits(d).slice(2)}분`, tone: 'now' }));
+  return ledClock(h, now, (d) => {
+    const digits = clockDigits(d);
+    return { digits, label: clockLabel(digits), tone: 'now' };
+  });
 }
 
 /** 퇴근까지 남은 시간 시계. 일하는 동안은 빨강, 퇴근 뒤에는 초록, 주말은 흐린 회색 */
@@ -76,7 +86,7 @@ export function offWorkClock(h, now = () => new Date()) {
   const clock = ledClock(h, now, (d) => {
     const r = untilOffWork(d);
     caption.textContent = COUNTDOWN_LABEL[r.state];
-    const label = r.state === 'working' ? `퇴근까지 ${Number(r.digits.slice(0, 2))}시간 ${Number(r.digits.slice(2))}분` : COUNTDOWN_LABEL[r.state];
+    const label = r.state === 'working' ? offWorkLabel(r.digits) : COUNTDOWN_LABEL[r.state];
     return { digits: r.digits, label, tone: r.state === 'working' ? 'off' : r.state === 'done' ? 'free' : 'rest' };
   });
   return h('span', { class: 'dc-world' }, caption, clock);
@@ -92,9 +102,10 @@ export function nowWorldClock(h, now = () => new Date()) {
  * read(d) 가 그 순간 보여 줄 {digits, label, tone} 을 정한다. tone 은 색(now 노랑, off 빨강, free 초록, rest 회색)
  */
 function ledClock(h, now, read) {
-  const digits = [0, 1, 2, 3].map(() => h('span', { class: 'dc-digit' }));
-  const colon = h('span', { class: 'dc-colon', 'aria-hidden': 'true' }, h('i'), h('i'));
-  const el = h('time', { class: 'dc', role: 'timer', 'aria-live': 'off' }, digits[0], digits[1], colon, digits[2], digits[3]);
+  // 시:분:초 여섯 자리(12-16). : 두 개는 함께 1초마다 깜빡인다
+  const digits = [0, 1, 2, 3, 4, 5].map(() => h('span', { class: 'dc-digit' }));
+  const colons = [0, 1].map(() => h('span', { class: 'dc-colon', 'aria-hidden': 'true' }, h('i'), h('i')));
+  const el = h('time', { class: 'dc', role: 'timer', 'aria-live': 'off' }, digits[0], digits[1], colons[0], digits[2], digits[3], colons[1], digits[4], digits[5]);
   let shown = '';
   const draw = () => {
     const d = now();
@@ -106,7 +117,7 @@ function ledClock(h, now, read) {
       el.className = `dc tone-${r.tone}`;
       shown = s + r.tone;
     }
-    colon.classList.toggle('off', !colonOn(d));
+    colons.forEach((c) => c.classList.toggle('off', !colonOn(d)));
   };
   // 처음 그리기와 1초마다 다시 그리기를 나눈다. 다시 그릴 때 화면에서 떨어져 있으면(다른 화면으로 갔으면) 멈춘다.
   // 처음 그리기는 화면에 붙기 전이라 붙었는지로 판단하면 타이머가 멈추지 않았다(codex P2 11-26)
